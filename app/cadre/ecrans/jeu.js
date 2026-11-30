@@ -180,8 +180,8 @@ export function stats(ctx) {
 export function ecranDuJeu(ctx, cle) {
   const { app, jeu } = ctx, e = jeu.ecrans?.[cle];
   if (!e) return ctx.aller(`#jeu/${jeu.id}`);
-  app.innerHTML = `${voile()}<section class="ecran"><div class="carte milieu">
-    <h2>${e.nom}</h2><p class="aide">${jeu.nom}</p><div data-contenu></div>
+  app.innerHTML = `${voile()}<section class="ecran"><div class="carte milieu" style="padding:18px 16px;max-height:100%;display:flex;flex-direction:column">
+    <h2>${e.nom}</h2><p class="aide">${jeu.nom}</p><div class="defile" data-contenu style="margin:0 -16px;padding:0 16px"></div>
     <button class="btn discret" data-retour>Retour</button></div></section>`;
   app.querySelector('[data-retour]').addEventListener('click', () => ctx.aller(`#jeu/${jeu.id}`));
   let fin = null;
