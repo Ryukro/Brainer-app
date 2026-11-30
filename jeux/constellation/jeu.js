@@ -329,6 +329,7 @@ function partie(cv, opts) {
 
 // ---------- Atlas : les figures découvertes, par nombre d'étoiles (écran propre au jeu, fiche §9) ----------
 const STYLE = `
+.cs-tete{position:sticky;top:0;z-index:1;background:var(--panel);padding-bottom:2px}
 .cs-nav{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px;margin:6px 0 12px}
 .cs-nav button{height:48px;border:0;border-radius:var(--r,14px);background:var(--key);color:var(--text);font:600 20px var(--font);cursor:pointer}
 .cs-nav button:disabled{opacity:.3;cursor:default}
@@ -357,17 +358,17 @@ function atlas(el) {
   const known = new Set(lire(ATLAS_KEY, []));
   const rendre = () => {
     const L = FIG.filter(f => f.n === atlasN), c = L.filter(f => known.has(f.i)).length, k = TAILLES.indexOf(atlasN);
-    el.innerHTML = `<p class="aide">${FIG.filter(f => known.has(f.i)).length} / ${FIG.length} constellations découvertes. Chaque constellation réussie y entre ; les autres restent en silhouette.</p>
+    el.innerHTML = `<div class="cs-tete"><p class="aide">${FIG.filter(f => known.has(f.i)).length} / ${FIG.length} constellations découvertes. Chaque constellation réussie y entre ; les autres restent en silhouette.</p>
       <div class="cs-nav"><button data-d="-1" aria-label="Moins d’étoiles" ${k ? '' : 'disabled'}>◀</button>
         <div aria-live="polite"><b>${atlasN} étoiles</b><small>${c} / ${L.length} découvertes</small></div>
-        <button data-d="1" aria-label="Plus d’étoiles" ${k < TAILLES.length - 1 ? '' : 'disabled'}>▶</button></div>
+        <button data-d="1" aria-label="Plus d’étoiles" ${k < TAILLES.length - 1 ? '' : 'disabled'}>▶</button></div></div>
       <div class="cs-grille">${L.map(f => { const kn = known.has(f.i);
         return `<div class="cs-cell${kn ? '' : ' inconnue'}">${atlasSvg(f, kn)}<span>${kn ? f.m.replace(/[&<>]/g, '') : '?'}</span></div>`; }).join('')}</div>`;
   };
   const surClic = e => {
     const d = +e.target.closest('[data-d]')?.dataset.d; if (!d) return;
     const k = TAILLES.indexOf(atlasN) + d;
-    if (k >= 0 && k < TAILLES.length) { atlasN = TAILLES[k]; rendre(); el.querySelector(`[data-d="${d}"]`)?.focus(); }
+    if (k >= 0 && k < TAILLES.length) { atlasN = TAILLES[k]; rendre(); el.scrollTop = 0; el.querySelector(`[data-d="${d}"]`)?.focus(); }
   };
   el.addEventListener('click', surClic);
   rendre();
