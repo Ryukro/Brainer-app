@@ -30,6 +30,7 @@ export function accueil(ctx) {
       <button class="btn principal" data-a="jouer">Jouer</button>
       <button class="btn" data-a="tutoriel">Tutoriel</button>
       <button class="btn" data-a="stats">Stats</button>
+      ${Object.entries(jeu.ecrans || {}).map(([k, e]) => `<button class="btn" data-a="${k}">${e.nom}</button>`).join('')}
       ${dev ? '<p class="mention">Mode développeur actif</p>' : ''}
     </div></section>`;
   appuiLong(app.querySelector('.titre-jeu'), () => {
@@ -173,4 +174,17 @@ export function stats(ctx) {
     if (a === 'retour') ctx.aller(`#jeu/${jeu.id}`);
     if (a === 'copier') toast(await copier(JSON.stringify({ jeu: jeu.id, version: jeu.version, journal: journal(jeu.id), stats: s })) ? 'Données copiées' : 'Copie impossible');
   });
+}
+
+// Écran propre à un jeu (jeu.ecrans, écart justifié dans sa fiche) : cadre commun, contenu dessiné par le jeu.
+export function ecranDuJeu(ctx, cle) {
+  const { app, jeu } = ctx, e = jeu.ecrans?.[cle];
+  if (!e) return ctx.aller(`#jeu/${jeu.id}`);
+  app.innerHTML = `${voile()}<section class="ecran"><div class="carte milieu">
+    <h2>${e.nom}</h2><p class="aide">${jeu.nom}</p><div data-contenu></div>
+    <button class="btn discret" data-retour>Retour</button></div></section>`;
+  app.querySelector('[data-retour]').addEventListener('click', () => ctx.aller(`#jeu/${jeu.id}`));
+  let fin = null;
+  try { fin = e.afficher(app.querySelector('[data-contenu]')); } catch (er) { console.error(`[${jeu.id}] ${cle} :`, er); }
+  return typeof fin === 'function' ? fin : undefined;
 }

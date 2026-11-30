@@ -6,7 +6,7 @@
 // Le bloc ci-dessous est réécrit par scripts/vitrine.py à chaque publication (VERSION = empreinte des fichiers).
 // Dans l'atelier (VERSION = 'dev'), le réseau passe d'abord pour voir tout de suite ses changements.
 // <publication>
-const VERSION = '0.2.0-ec35aeae8d05';
+const VERSION = '0.3.0-2b48e4b6700f';
 const FICHIERS = [
   "./",
   "cadre/app.js",
@@ -37,6 +37,9 @@ const FICHIERS = [
   "../jeux/aiguillages/jeu.js",
   "../jeux/averse/coeur.js",
   "../jeux/averse/jeu.js",
+  "../jeux/constellation/coeur.js",
+  "../jeux/constellation/figures.js",
+  "../jeux/constellation/jeu.js",
   "version.json",
 ];
 // </publication>

@@ -13,6 +13,7 @@ export const CATEGORIES = [
 const SOURCES = [
   '../../jeux/aiguillages/jeu.js',
   '../../jeux/averse/jeu.js',
+  '../../jeux/constellation/jeu.js',
 ];
 
 // Le jeu factice sert à tester le cadre : présent tant qu'aucun jeu n'est branché, ou avec ?factice dans l'adresse.

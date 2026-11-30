@@ -42,7 +42,8 @@ function afficher() {
   const ctx = { app, jeux: etat.jeux, aller, rafraichir: afficher, appliquerApparence };
   if (vue === 'jeu') {
     const jeu = etat.jeux.find(j => j.id === id);
-    if (!jeu || !ecransJeu[sous]) return aller('#jeux');
+    const propre = !ecransJeu[sous] && jeu?.ecrans?.[sous];   // écran propre au jeu (ex. Atlas de Constellation)
+    if (!jeu || sous === 'ecranDuJeu' || !(ecransJeu[sous] || propre)) return aller('#jeux');
     ctx.jeu = jeu;
     ctx.jouer = (mode, niveau) => {
       try { etat.nettoyer() } catch (e) {}
@@ -53,7 +54,7 @@ function afficher() {
     };
     app.style.setProperty('--jeu', couleurDe(jeu));
     poserDecor(jeu);
-    etat.nettoyer = ecransJeu[sous](ctx) || (() => {});
+    etat.nettoyer = (propre ? ecransJeu.ecranDuJeu(ctx, sous) : ecransJeu[sous](ctx)) || (() => {});
   } else {
     if (!hub[vue]) return aller('#jeux');
     app.style.removeProperty('--jeu');
