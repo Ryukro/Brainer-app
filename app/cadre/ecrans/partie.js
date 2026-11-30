@@ -159,7 +159,10 @@ export function lancerPartie(ctx, mode, niveau) {
       <button class="btn principal" data-a="rejouer">Rejouer</button>
       <div class="rangee"><button class="btn discret" data-a="changer">Changer</button><button class="btn discret" data-a="accueil">Accueil</button></div></div>`;
     f.querySelectorAll('.chiffres div').forEach((d, i) => { d.querySelector('b').textContent = chiffres[i][0]; d.querySelector('small').textContent = chiffres[i][1] });
+    // Toucher hors du cadre le masque pour voir le décor ; toucher n'importe où le fait réapparaître.
     f.addEventListener('click', e => {
+      if (f.classList.contains('vu')) { f.classList.remove('vu'); return }
+      if (!e.target.closest('.carte')) { f.classList.add('vu'); return }
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'rejouer') ctx.jouer(mode, niveau);
       if (a === 'changer') ctx.aller(mode === 'niveaux' ? `#jeu/${jeu.id}/niveaux` : (modesDu(jeu).length > 1 ? `#jeu/${jeu.id}/modes` : `#jeu/${jeu.id}`));

@@ -74,16 +74,15 @@ function moteur(cv, opts) {
   };
   const fmt = n => n.toLocaleString('fr-FR');
 
-  // 15 couleurs, dans l'ordre le plus distinct (27/11/2026) : chaque début de liste maximise le plus petit écart entre
-  // couleurs (pire des visions normale, deutéranope, protanope, tritanope ; vert du plateau compris). Un niveau à n gares
+  // 15 couleurs, dans l'ordre choisi le 30/11/2026 (Ryukro), à partir de l'ordre le plus distinct du 27/11/2026
+  // (pire des visions normale, deutéranope, protanope, tritanope ; vert du plateau compris). Un niveau à n gares
   // prend les n premières ; en Terminus, les gares reçoivent ces couleurs dans l'ordre où elles sont dévoilées.
-  // Écart minimal : 36 à 4 gares, 22 à 8, 14 à 11, 10 à 12 ; les 3 dernières (crème, turquoise, ardoise) appellent un symbole.
   const STATIONS = [
-    { col: '#f8f8f4' }, { col: '#8e4585' }, { col: '#000075' }, { col: '#f58231' }, { col: '#a9a9a9' }, { col: '#42d4f4' }, { col: '#ffe119' }, { col: '#4363d8' }, { col: '#26262b' }, { col: '#e6194b' }, { col: '#ff4f8b' }, { col: '#9a6324' }, { col: '#fffac8' }, { col: '#00c2a8' }, { col: '#5f7a8a' },
+    { col: '#f8f8f4' }, { col: '#26262b' }, { col: '#000075' }, { col: '#8e4585' }, { col: '#f58231' }, { col: '#42d4f4' }, { col: '#ffe119' }, { col: '#e6194b' }, { col: '#4363d8' }, { col: '#a9a9a9' }, { col: '#ff4f8b' }, { col: '#00c2a8' }, { col: '#9a6324' }, { col: '#fffac8' }, { col: '#5f7a8a' },
   ];
-  // 0 blanc, 1 prune, 2 marine, 3 orange, 4 gris, 5 cyan, 6 jaune, 7 bleu, 8 noir, 9 rouge, 10 rose vif, 11 marron, 12 crème, 13 turquoise, 14 ardoise
+  // 0 blanc, 1 noir, 2 marine, 3 prune, 4 orange, 5 cyan, 6 jaune, 7 rouge, 8 bleu, 9 gris, 10 rose vif, 11 turquoise, 12 marron, 13 crème, 14 ardoise
   // paires trop proches (écart < 20 dans une des visions) : jamais côte à côte
-  const SIMILAR = [[0, 12], [1, 11], [1, 14], [2, 8], [3, 10], [4, 10], [4, 13], [5, 13], [6, 12], [7, 14], [9, 11], [10, 13], [10, 14]];
+  const SIMILAR = [[0, 13], [1, 2], [3, 12], [3, 14], [4, 10], [5, 11], [6, 13], [7, 12], [8, 14], [9, 10], [9, 11], [10, 11], [10, 14]];
   const COL = { board: '#4a7a43', track: '#1c3326', disc: '#2f3d34', discLocked: '#5d6560', ring: '#a9b3ab', open: '#e8ffb8', openLocked: '#d6d6d6',
                ballastDark: '#5f584c', ballast: '#8a8270', sleeper: '#5b3f2a', railDark: '#34373a', rail: '#d3d8dc' };
   function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const k = v => clamp(Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f), 0, 255); return `rgb(${k(n >> 16)},${k((n >> 8) & 255)},${k(n & 255)})`; }
@@ -473,8 +472,23 @@ function moteur(cv, opts) {
     if (mode === 'demo' && S && S.demo) return;
     gm = 'niveaux';
     board = buildBoard(3);
+    if (cv.clientWidth > cv.clientHeight * 1.2) transposer(board);   // cadre en paysage (tutoriel) : réseau couché, il occupe toute la largeur
     S = { demo: true, pt: 0, clock: 0, el: 0, trains: [], bag: [], palier: 1, pk: 0, score: 0, serie: 0, bestSerie: 0, ok: 0, ko: 0, particles: [], popups: [], next: 0.5 };
     bg = null; mode = 'demo'; layout(); lastHud = ''; hud();
+  }
+  // échange lignes et colonnes d'un plan (symétrie par la diagonale) : tunnel en haut → à gauche, en bas → à droite
+  function transposer(b) {
+    const T = d => 3 - d, sw = p => [p[1], p[0]];
+    [b.cols, b.rows] = [b.rows, b.cols];
+    b.edge = { top: 'left', bottom: 'right', left: 'top', right: 'bottom' }[b.edge];
+    if (b.zone) b.zone = { c: b.zone.r, r: b.zone.c, cols: b.zone.rows, rows: b.zone.cols };
+    b.grid = new Array(b.cols * b.rows).fill(null);
+    for (const n of b.nodes) {
+      [n.c, n.r] = [n.r, n.c]; n.inDir = T(n.inDir); n.outs = n.outs.map(T);
+      for (const g of n.segs) { g.A = sw(g.A); g.B = sw(g.B); g.C = sw(g.C); g.pts = g.pts.map(sw); }
+      b.grid[n.r * b.cols + n.c] = n;
+    }
+    b.decor = null;
   }
   function demoUpdate(dt) {
     S.el += dt; S.next -= dt;
@@ -631,15 +645,15 @@ function moteur(cv, opts) {
   // étendue du tunnel de part et d'autre de la voie (en cases, à l'écran) : l'ouverture reste toujours sur les rails,
   // c'est le talus qui s'allonge du côté libre quand le tunnel est dans une colonne du bord
   function geoTunnel() {
-    const m = mouth(), W = TUNNEL.W;
-    const gauche = m[0] + 0.05, droite = board.cols - m[0] + 0.05;   // place dans le plateau
+    const m = mouth(), W = TUNNEL.W, hz = horizEdge(), pos = hz ? m[1] : m[0], tot = hz ? board.rows : board.cols;
+    const gauche = pos + 0.05, droite = tot - pos + 0.05;   // place dans le plateau (le long du bord du tunnel)
     let L = Math.min(gauche, W / 2), R = Math.min(droite, W / 2);
     const manque = W - L - R; if (manque > 0) { if (gauche > L) L = Math.min(gauche, L + manque); else R = Math.min(droite, R + manque); }
     const side = droite - R >= gauche - L ? 1 : -1;
     return { L, R, side, hw: (L + R) / 2, sdx: (R - L) / 2 };
   }
   function repereLarge(fn) {
-    const m = mouth(), d = board.entry.inDir, u = cell, ang = Math.atan2(DR[d], DC[d]) - Math.PI / 2, g = geoTunnel(), inv = Math.cos(ang) < 0;
+    const m = mouth(), d = board.entry.inDir, u = cell, ang = Math.atan2(DR[d], DC[d]) - Math.PI / 2, g = geoTunnel(), inv = horizEdge() ? board.edge === 'left' : Math.cos(ang) < 0;   // inv : la gauche locale est le côté « droite » de geoTunnel
     const gl = (inv ? g.R : g.L) * u, dr = (inv ? g.L : g.R) * u;   // étendues dans le repère local
     ctx.save(); ctx.translate(X(m[0]), Y(m[1])); ctx.rotate(ang); fn(u, (gl + dr) / 2, TUNNEL.D * u, (dr - gl) / 2, gl, dr); ctx.restore();
   }
@@ -724,7 +738,8 @@ function moteur(cv, opts) {
       const c = cv.getContext('2d'); c.scale(z, z); c.lineJoin = 'round'; c.lineCap = 'round';
       const pr = p => [ox + (p[0] + A * p[1]) * R, oy + (-B * p[1] - Cz * p[2]) * R];   // le sol au centre du modèle tombe au centre de la case
       const L1 = shade(col, 0.3), D1 = shade(col, -0.4), noir = '#1d1d1d';
-      const teinte = (n, t) => { const l = dot(n, LUM); if (t === 'toit' || t === 'pignon') return shade(col, 0.12 + 0.25 * Math.max(0, l)); return l >= 0 ? shade(col, 0.2 * l) : shade(col, 0.18 * l); };
+      // toits et pignons exactement à la couleur des trains ; les murs seulement assombris selon la lumière (jamais éclaircis)
+      const teinte = (n, t) => { const l = dot(n, LUM); if (t === 'toit' || t === 'pignon') return col; return shade(col, -0.08 - 0.12 * (1 - Math.max(-1, Math.min(1, l))) / 2); };
       const solides = MODELES[modele]().map(s => ({ f: s.f.map(f => ({ ...f, p: f.p.map(q => rot(q, k)), n: rot(f.n, k) })) }));
       for (const s of solides) { const m = s.f.flatMap(f => f.p), cx = m.reduce((a, p) => a + p[0], 0) / m.length, cy = m.reduce((a, p) => a + p[1], 0) / m.length, cz = m.reduce((a, p) => a + p[2], 0) / m.length; s.d = -A * cx + cy - (B / Cz) * cz; }
       solides.sort((a, b) => b.d - a.d);
@@ -938,7 +953,7 @@ export default {
   id: 'aiguillages',
   nom: 'Aiguillages',
   categorie: 'att',
-  version: '0.1.0',
+  version: '0.1.1',
   accroche: 'Chaque train à sa gare.',
   couleur: { nuit: '#ffb703', jour: '#9a4f00', contraste: '#e69f00' },
   vie: '<path fill-rule="evenodd" d="M6 3h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 6v4h10V6z"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/>',
