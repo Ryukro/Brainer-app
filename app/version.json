@@ -1,11 +1,12 @@
 {
- "hub": "0.3.3",
+ "hub": "0.3.4",
  "jeux": {
   "aiguillages": "0.1.1",
   "averse": "0.1.0",
   "constellation": "0.1.0",
-  "meli-melo": "0.1.0"
+  "meli-melo": "0.1.0",
+  "trampolines": "0.1.0"
  },
- "empreinte": "9aa4ec367941",
- "date": "2026-12-01T01:01:12+00:00"
+ "empreinte": "ee626392011e",
+ "date": "2026-12-01T01:23:26+00:00"
 }
