@@ -406,13 +406,13 @@ export default {
   id: 'meli-melo',
   nom: 'Méli-Mélo',
   categorie: 'ctl',
-  version: '0.1.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.1.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'La peinture ou le mot ? Suis la consigne.',
   couleur: { nuit: '#4ff0e6', jour: '#0b6b66', contraste: '#3ee8e0' },
   vie: '<rect x="3.5" y="5" width="17" height="3.2" rx="1.2"/><path d="M5.2 9.2h13.6l-1.3 11.2a1.6 1.6 0 0 1-1.6 1.4H8.1a1.6 1.6 0 0 1-1.6-1.4z"/><path d="M8.5 4.2C8.5 2.6 10 1.6 12 1.6s3.5 1 3.5 2.6h-1.6c0-.7-.8-1.1-1.9-1.1s-1.9.4-1.9 1.1z"/>',
   tutoriel: [
-    { titre: 'Sur la toile', texte: 'Sur la toile, donne la couleur de la peinture.', dessin: carteTuto({ mot: 1, encre: 0, cons: 'peinture' }) },
-    { titre: 'Sur le papier', texte: 'Sur le papier,<br>donne le mot écrit.', dessin: carteTuto({ mot: 1, encre: 0, cons: 'mot' }) },
+    { titre: 'Sur la toile', texte: 'Donne la couleur de la peinture.', dessin: carteTuto({ mot: 1, encre: 0, cons: 'peinture' }) },
+    { titre: 'Sur le papier', texte: 'Donne le mot écrit.', dessin: carteTuto({ mot: 1, encre: 0, cons: 'mot' }) },
     { titre: 'Vite et juste', texte: 'Réponds le plus vite possible : la consigne peut changer à chaque mot.' }
   ],
   modes: {

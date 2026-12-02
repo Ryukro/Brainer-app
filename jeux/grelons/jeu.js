@@ -227,7 +227,7 @@ function decor(canvas) {
     const t = (ms - debut) / 1000, dpr = canvas.width / Math.max(1, canvas.clientWidth), l = canvas.clientWidth, h = canvas.clientHeight;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     peindreCiel(c, l, h);
-    const G = cadrer(l, h * 0.1, h * 0.66, g, 2);
+    const G = cadrer(l, h * 0.3, h * 0.7, g, 2);   // centrée verticalement : la vignette du hub montre le milieu du décor
     peindreTerrasse(c, G);
     if (t >= prochain) {   // un grêlon, parfois une petite grappe
       prochain = t + 0.35 + Math.random() * 0.5;
@@ -265,9 +265,13 @@ function carteTuto(etape) {
       c.textAlign = 'center'; c.textBaseline = 'middle';
       if (etape === 0) {   // une grappe en chute
         peindreGrele(c, G, scene.slice(0, 4), 9);
-        const chute = [{ i: 2, j: 2, k: 0, t: 0 }, { i: 3, j: 2, k: 0, t: 0, fele: true }];
+        const chute = [{ i: 2, j: 2, k: 0, t: 0 }, { i: 3, j: 2, k: 0, t: 0 }];
         for (const q of chute) { peindreOmbre(c, G, q, 0.6); peindreGlacon(c, G, q, 2.2, 0.85); if (q.fele) peindreFelures(c, G, q, 2.2, 0.4, 0.85) }
-      } else if (etape === 1) {   // terrasse vide, réponse tapée
+      } else if (etape === 1) {   // 4 glaçons posés, un fêlé, les éclats d'un fêlé déjà cassé : 6 au total, réponse tapée
+        peindreEclats(c, G, { i: 0, j: 3, k: 0 }, ECLAT * 0.22);
+        peindreGrele(c, G, scene.slice(0, 4), 9);
+        const fele = { i: 3, j: 3, k: 0, t: 0 };
+        peindreGlacon(c, G, fele); peindreFelures(c, G, fele, 0, 1);
         c.fillStyle = '#e8f1fb'; c.font = `700 ${Math.round(h * 0.14)}px ${POLICE}`; c.fillText('6 ?', l / 2, h * 0.87);
       } else {   // glaçons revenus, résultat
         peindreGrele(c, G, scene, 9);
@@ -410,14 +414,14 @@ export default {
   id: 'grelons',
   nom: 'Grêlons',
   categorie: 'att',
-  version: '0.2.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.2.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'La grêle tombe, puis fond. Combien de glaçons ?',
   couleur: { nuit: '#7cf0c8', jour: '#0b6e52', contraste: '#5ee8b8' },
   vie: '<path d="M12 2.6 20.2 7 12 11.4 3.8 7z"/><path d="M3.4 8.1l7.9 4.3v9L3.4 17.1z"/><path d="M20.6 8.1l-7.9 4.3v9l7.9-4.3z"/>',
   tutoriel: [
-    { titre: 'Regarde la grêle', texte: 'Des glaçons tombent sur la terrasse, seuls ou en grappes, puis fondent. Un glaçon fêlé casse : au sol dès l’impact, sur un glaçon un instant après. Chaque glaçon tombé compte, cassé ou non.', dessin: carteTuto(0) },
-    { titre: 'Estime', texte: 'Tape combien il en est tombé, puis valide. Compte pendant la chute : grappes, piles et glaçons cachés brouillent l’image finale.', dessin: carteTuto(1) },
-    { titre: 'Marque des points', texte: 'Le nombre exact rapporte tous les points ; plus tu t’en écartes, moins tu marques. Plus le niveau monte, plus il faut être précis.', dessin: carteTuto(2) }
+    { titre: 'Regarde la grêle', texte: 'Des glaçons tombent sur la terrasse.<br>Seuls, en grappes ou empilés.<br>Compte-les tous avant qu’ils fondent.', dessin: carteTuto(0) },
+    { titre: 'Estime', texte: 'Tape combien il en est tombé, puis valide.<br>Certains, fêlés, cassent : compte-les aussi !', dessin: carteTuto(1) },
+    { titre: 'Marque des points', texte: 'Le nombre exact rapporte tous les points ; plus tu t’en écartes, moins tu marques.<br>Plus le niveau monte, plus il faut être précis.', dessin: carteTuto(2) }
   ],
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 10 grêles au niveau choisi.' },

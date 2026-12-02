@@ -953,14 +953,14 @@ export default {
   id: 'aiguillages',
   nom: 'Aiguillages',
   categorie: 'att',
-  version: '0.1.1',
+  version: '0.1.2',
   accroche: 'Chaque train à sa gare.',
   couleur: { nuit: '#ffb703', jour: '#9a4f00', contraste: '#e69f00' },
   vie: '<path fill-rule="evenodd" d="M6 3h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 6v4h10V6z"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/>',
   tutoriel: [
-    { titre: 'Le réseau se construit', texte: 'Pendant que le feu rouge clignote, les ouvriers posent les voies. Quand le vert clignote, règle tes aiguillages : le premier train part ensuite.' },
-    { titre: 'Aiguille les trains', texte: 'Touche un aiguillage (disque) pour changer de voie : la voie ouverte est allumée. Chaque train a la couleur de sa gare.' },
-    { titre: 'Marque des points', texte: 'Chaque train bien arrivé rapporte des points ; après une série sans faute, chaque train vaut plus. Partie parfaite : 1 000 × niveau.' }
+    { titre: 'Le réseau se construit', texte: 'Pendant que le feu rouge clignote, les ouvriers posent les voies.<br>Quand le vert clignote, règle tes aiguillages : le premier train part ensuite.' },
+    { titre: 'Aiguille les trains', texte: 'Touche un aiguillage (disque) pour changer de voie : la voie ouverte est allumée. Chaque train doit rejoindre sa gare de même couleur.' },
+    { titre: 'Marque des points', texte: 'Chaque train bien arrivé rapporte des points. Après une série sans faute, chaque train vaut plus.' }
   ],
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? Environ 2 minutes de trafic.' },

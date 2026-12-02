@@ -3,6 +3,7 @@
 // menus, bandeau, vies, pause, fin, stats et stockage sont fournis par le cadre du hub.
 // La saisie (réponse + pavé) est posée par le jeu dans sa zone, avec les couleurs de la charte.
 import { Logic, clamp } from './coeur.js';
+import RAFALE from './tuto-rafale.js';
 
 const fmtTime = s => s == null ? '–' : s.toFixed(1).replace('.', ',') + ' s';
 
@@ -507,23 +508,34 @@ const dropSvg = (cx, cy, r, a, sym, b, gold) => {
     ${gold ? `<text x="${cx}" y="${cy - r * 1.2}" text-anchor="middle" font-size="12" fill="#9a5b00">★</text>` : ''}`;
 };
 const TUTO = [
-  { t: 'Résous les gouttes', x: 'Chaque goutte porte un calcul. Tape le résultat sur le pavé, puis <b>OK</b> : la goutte éclate.',
+  { t: 'Résous les gouttes', x: 'Chaque goutte porte un calcul.<br>Tape le résultat sur le pavé, puis <b>OK</b>.<br>S\'il est juste, la goutte éclate ; sinon, pénalité.',
     s: `<svg viewBox="0 0 300 150">${dropSvg(95, 92, 30, 7, '×', 8)}
       <rect x="170" y="62" width="96" height="44" rx="12" fill="#0f1d33" stroke="#6be3a4" stroke-width="2"/>
       <text x="218" y="92" text-anchor="middle" font-size="26" font-weight="700" fill="#e8f1fb">56</text>
       <path d="M 140 84 L 162 84" stroke="#8ea3bf" stroke-width="2" marker-end="url(#ar)"/>
       <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8ea3bf"/></marker></defs></svg>` },
-  { t: 'Un résultat, toutes ses gouttes', x: 'Toutes les gouttes qui donnent ce résultat éclatent ensemble. Après <b>10 gouttes d\'affilée</b>, chaque goutte compte double. Une erreur coûte le prix d\'une goutte.',
-    s: `<svg viewBox="0 0 300 150">${dropSvg(70, 90, 30, 3, '×', 4)}${dropSvg(150, 100, 30, 6, '+', 6)}
-      <rect x="200" y="70" width="80" height="44" rx="12" fill="#0f1d33" stroke="#6be3a4" stroke-width="2"/>
-      <text x="240" y="100" text-anchor="middle" font-size="26" font-weight="700" fill="#e8f1fb">12</text></svg>` },
-  { t: 'Ne les laisse pas tomber', x: 'Une goutte au sol casse la série ; en Tempête, <b>3 gouttes au sol</b> et c\'est fini. La <b>goutte dorée ★</b> fait éclater tout l\'écran. Chaque niveau s\'achève par une rafale.',
-    s: `<svg viewBox="0 0 300 150">${dropSvg(90, 82, 30, 9, '×', 6, true)}
-      <path d="M 0 132 Q 75 126 150 132 T 300 132 L 300 150 L 0 150 Z" fill="rgba(255,122,89,0.3)"/>
-      <path d="M 0 132 Q 75 126 150 132 T 300 132" stroke="#ff9d7f" stroke-width="2" fill="none"/>
-      <path d="M 225 10 L 210 60 L 228 60 L 214 128" stroke="#f4f8ff" stroke-width="3" fill="none" stroke-linejoin="round"/>
-      ${[0, 1, 2].map(i => `<path transform="translate(${180 + i * 26},86)" d="M9 1 C9 1 2 10 2 14.5 A7 7 0 0 0 16 14.5 C16 10 9 1 9 1Z" fill="#7fc6ff" opacity="${i === 2 ? .25 : 1}"/>`).join('')}</svg>` },
+  { t: 'Multi-gouttes', x: 'Un bon résultat fait éclater toutes les gouttes correspondantes.<br>La <b>goutte dorée ★</b> fait éclater tout l\'écran !',
+    s: `<svg viewBox="0 0 300 150">${dropSvg(42, 96, 24, 3, '×', 4)}${dropSvg(102, 104, 24, 6, '+', 6)}
+      <rect x="134" y="78" width="62" height="40" rx="11" fill="#0f1d33" stroke="#6be3a4" stroke-width="2"/>
+      <text x="165" y="105" text-anchor="middle" font-size="24" font-weight="700" fill="#e8f1fb">12</text>
+      ${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const t = i * Math.PI / 4; return `<path d="M ${252 + Math.cos(t) * 34} ${86 + Math.sin(t) * 34} L ${252 + Math.cos(t) * 44} ${86 + Math.sin(t) * 44}" stroke="#ffd66b" stroke-width="3" stroke-linecap="round"/>`; }).join('')}
+      ${dropSvg(252, 96, 22, 9, '×', 6, true)}</svg>` },
+  { t: 'Ne les laisse pas tomber', x: 'Une série rapporte plus de points.<br>Une goutte au sol casse la série.<br>Attention à la rafale finale du niveau.',
+    img: RAFALE },   // capture réelle de la rafale : éclair, gouttes, une goutte qui touche l'eau
 ];
+// Capture en pleine illustration (recadrée pour couvrir le cadre)
+function photo(src) {
+  return cv => {
+    const c = cv.getContext('2d'), img = new Image();
+    img.onload = () => {
+      const k = Math.max(cv.width / img.width, cv.height / img.height), w = img.width * k, h = img.height * k;
+      c.clearRect(0, 0, cv.width, cv.height);
+      c.drawImage(img, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+    };
+    img.src = src;
+    return { arreter() {} };
+  };
+}
 function illustration(svg) {
   return cv => {
     const c = cv.getContext('2d'), img = new Image();
@@ -561,11 +573,11 @@ export default {
   id: 'averse',
   nom: 'Averse',
   categorie: 'num',
-  version: '0.1.0',
+  version: '0.1.1',
   accroche: 'Les calculs tombent du ciel. Résous-les avant qu’ils touchent le sol.',
   couleur: { nuit: '#5fc4ff', jour: '#1d64b5', contraste: '#56b4e9' },
   vie: '<path d="M12 2.5S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z"/>',
-  tutoriel: TUTO.map(c => ({ titre: c.t, texte: c.x, dessin: illustration(c.s) })),
+  tutoriel: TUTO.map(c => ({ titre: c.t, texte: c.x, dessin: c.img ? photo(c.img) : illustration(c.s) })),
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 2 min, dont une rafale finale.' },
     survie: { nom: 'Tempête', objectif: 'Jusqu’où tiendras-tu dans un orage sans fin ? 3 gouttes au sol et c’est fini.' }

@@ -392,7 +392,8 @@ function tutoSvg(k) {
     `<text x="60" y="100" text-anchor="middle" font-weight="600" font-size="13" fill="#ffd98a">le 3 ?</text>`;
   else c = `<polyline points="150,30 95,125 60,45 205,135 240,60" fill="none" stroke="#ffe3a3" stroke-width="2.5"/>` +
     star(60, 45, 3, 'done') + star(150, 30, 1, 'done') + star(240, 60, 5, 'done') + star(95, 125, 2, 'done') + star(205, 135, 4, 'done') +
-    `<text x="240" y="22" text-anchor="middle" font-weight="700" font-size="20" fill="#6be3a4">+115</text>`;
+    `<text x="240" y="22" text-anchor="middle" font-weight="700" font-size="20" fill="#6be3a4">+115</text>` +
+    `<text x="150" y="167" text-anchor="middle" font-weight="600" font-size="14" fill="#ffd98a">Série ×3 · bonus</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 170" font-family="Fredoka, system-ui, sans-serif">${c}</svg>`;
 }
 function illustration(k) {
@@ -408,9 +409,9 @@ function illustration(k) {
   };
 }
 const TUTO = [
-  { titre: 'Mémorise', texte: 'Des étoiles numérotées apparaissent. Retiens où se trouve chaque numéro : ils s’effacent vite.' },
-  { titre: 'Touche dans l’ordre', texte: 'Touche les étoiles de 1 jusqu’à la dernière, même effacées. Toucher le 1 les masque aussitôt. Dès le niveau 7, les numéros ont des trous (2, 3, 5…) : touche-les dans l’ordre croissant.' },
-  { titre: 'Révèle la constellation', texte: 'Une constellation entière et juste rapporte des points, et sa figure entre dans l’Atlas. Dès 3 d’affilée, chacune vaut plus. Une erreur montre la solution et remet la série à 0.' }
+  { titre: 'Mémorise', texte: 'Des étoiles numérotées apparaissent.<br>Retiens où se trouve chaque numéro : ils s’effacent vite.' },
+  { titre: 'Touche dans l’ordre', texte: 'Touche les étoiles dans l’ordre croissant.<br>Dès une touche, elles se masquent aussitôt.' },
+  { titre: 'Révèle la constellation', texte: 'Une constellation entière entre dans l’Atlas.<br>Les séries rapportent des bonus tandis que les erreurs les cassent.' }
 ];
 
 // ---------- Reprise des stats du prototype (clé v1) au format du hub ----------
@@ -437,7 +438,7 @@ export default {
   id: 'constellation',
   nom: 'Constellation',
   categorie: 'mem',
-  version: '0.1.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair (= VERSION)
+  version: '0.1.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair (= VERSION)
   accroche: 'Des étoiles numérotées s’éteignent. Rallume-les dans l’ordre et révèle la constellation.',
   couleur: { nuit: '#b8a6ff', jour: '#5b3fd1', contraste: '#cc79a7' },
   vie: '<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/>',

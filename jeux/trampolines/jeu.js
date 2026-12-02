@@ -372,15 +372,15 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
 
 const TUTO = [
   { titre: 'Retiens', texte: 'Des trampolines s’affichent 3 secondes sur la piste. Retiens leur place et leur sens : ils vont disparaître.' },
-  { titre: 'Devine la sortie', texte: 'La balle apparaît sur un bord. Elle file tout droit et tourne à angle droit sur chaque trampoline. Touche la case par où elle sortira.' },
-  { titre: 'Marque des points', texte: 'Une grille juste rapporte des points, et plus encore si tu réponds vite. Le trajet s’affiche ensuite : la bonne sortie en vert, une erreur en rouge.' }
+  { titre: 'Devine la sortie', texte: 'La balle apparaît sur un bord.<br>Elle file tout droit et tourne à angle droit sur chaque trampoline.<br>Touche la case par où elle sortira.' },
+  { titre: 'Marque des points', texte: 'Une grille juste rapporte des points, et plus encore si tu réponds vite.<br>Le trajet se révèle ensuite.' }
 ];
 
 export default {
   id: 'trampolines',
   nom: 'Trampolines',
   categorie: 'mem',
-  version: '0.1.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.1.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Retiens les trampolines, devine où sort la balle.',
   couleur: { nuit: '#f08cff', jour: '#9c1fb0', contraste: '#e7a0ff' },
   vie: '<path fill-rule="evenodd" d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM3.4 10.7h17.2v2.6H3.4z"/>',
