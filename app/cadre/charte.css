@@ -53,7 +53,7 @@ h2{font-size:26px;font-weight:600;margin:0 0 4px;text-align:center;line-height:1
 .btn.discret{background:transparent;border:1.5px solid var(--line);font-size:17px;min-height:48px}
 .btn:active{transform:translateY(1px);filter:brightness(.95)}
 .rangee{display:flex;gap:10px}.rangee .btn{flex:1}
-.retour-hub{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;z-index:3;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:999px;background:var(--panel);border:1.5px solid var(--line);color:var(--text);font:600 15px var(--font);cursor:pointer}
+.retour-hub{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;z-index:3;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:999px;background:var(--panel);border:1.5px solid var(--line);color:var(--text);font:600 15px var(--font);cursor:pointer;text-decoration:none}
 .retour-hub::before,.retour::before{content:"";width:9px;height:9px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin-left:4px}
 
 /* --- Modes et niveaux --- */
@@ -163,3 +163,14 @@ td small,.discret-txt{color:var(--muted)}
 .maj{position:fixed;left:50%;transform:translateX(-50%);bottom:max(84px,calc(env(safe-area-inset-bottom) + 76px));z-index:25;width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;background:var(--panel);border:1.5px solid var(--line);border-radius:var(--rc);box-shadow:var(--shadow);font-weight:600}
 .maj span{flex:1}.maj .btn{width:auto;margin:0;min-height:44px;font-size:16px;--jeu:var(--text)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Profil et partage */
+.lien-discret{border:0;background:none;color:var(--text);font:600 16px var(--font);cursor:pointer;padding:6px 0;min-height:40px}
+.identifiant{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);letter-spacing:.04em}
+.saisie{flex:1;min-width:0;font:600 16px var(--font);color:var(--text);background:var(--key);border:1.5px solid var(--text);border-radius:10px;padding:9px 12px}
+.segments.plein{margin:10px 0 4px}.segments.plein button{flex:1;padding:8px 4px}
+.partage .qr{width:min(220px,58vw);height:auto;aspect-ratio:1;display:block;margin:12px auto 6px;border-radius:12px}
+.lien-texte{font-size:15px;color:var(--muted);text-align:center;margin:0 0 4px;word-break:break-all}
+.badge-dev{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--key);color:var(--muted);margin-left:8px;vertical-align:4px}
+.btn[disabled]{opacity:.45;cursor:default}
+.liste>a{color:inherit;text-decoration:none}

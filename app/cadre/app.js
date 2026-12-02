@@ -1,5 +1,6 @@
 // Point d'entrée du hub : charge les jeux, applique l'apparence, aiguille les écrans selon l'adresse.
 //   #jeux  #stats  #reglages                         onglets du hub
+//   #partage/vitrine|stats|parties  #ami/<code>      partage, import des stats d'un ami
 //   #jeu/<id>  #jeu/<id>/modes|niveaux|tutoriel|stats  écrans communs d'un jeu (REGLES.md §2)
 // La partie n'a pas d'adresse : elle se lance depuis les modes ou la grille des niveaux.
 import { chargerJeux } from './registre.js';
@@ -59,6 +60,7 @@ function afficher() {
     if (!hub[vue]) return aller('#jeux');
     app.style.removeProperty('--jeu');
     poserDecor(null);
+    ctx.sous = location.hash.slice(1).split('/').slice(1).join('/');
     etat.nettoyer = hub[vue](ctx) || (() => {});
   }
   app.querySelector('h1,h2,.titre-onglet')?.setAttribute('tabindex', '-1');

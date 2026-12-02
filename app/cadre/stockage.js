@@ -3,6 +3,8 @@
 //   brainer.reglages              réglages du hub
 //   brainer.<jeu>.stats.v2        parties et records (format du hub)
 //   brainer.<jeu>.journal         10 dernières parties avec leurs événements (calibrage)
+//   brainer.profil                pseudo (modifiable) et identifiant unique (créé une fois, jamais modifié)
+//   brainer.amis                  stats importées des amis, par identifiant
 
 const lire = (cle, defaut) => {
   try { const v = localStorage.getItem(cle); return v ? JSON.parse(v) : defaut } catch (e) { return defaut }
@@ -14,6 +16,32 @@ const ecrire = (cle, valeur) => {
 const REGLAGES = { son: true, vibrations: true, apparence: 'nuit', daltonisme: false, dev: false };
 export const reglages = () => ({ ...REGLAGES, ...lire('brainer.reglages', {}) });
 export const changerReglage = (cle, valeur) => { const r = reglages(); r[cle] = valeur; ecrire('brainer.reglages', r); return r };
+
+// Profil : l'identifiant suit les stats partagées, le pseudo n'est qu'un nom affiché.
+const PSEUDO_MAX = 16;
+function nouvelId() {
+  const o = new Uint8Array(4);
+  try { crypto.getRandomValues(o) } catch (e) { o.forEach((_, i) => { o[i] = Math.floor(Math.random() * 256) }) }
+  const h = [...o].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return `${h.slice(0, 4)}-${h.slice(4)}`;
+}
+export function profil() {
+  const p = lire('brainer.profil', null);
+  if (p && p.id) return { pseudo: p.pseudo || 'Joueur', id: p.id };
+  const n = { pseudo: 'Joueur', id: nouvelId() };
+  ecrire('brainer.profil', n);
+  return n;
+}
+export const nettoyerPseudo = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, PSEUDO_MAX);
+export function changerPseudo(t) {
+  const p = profil(), n = nettoyerPseudo(t);
+  if (n) { p.pseudo = n; ecrire('brainer.profil', p) }
+  return p;
+}
+
+export const amis = () => lire('brainer.amis', {});
+export const ajouterAmi = a => { const t = amis(); t[a.i] = { ...a, recu: new Date().toISOString().slice(0, 10) }; ecrire('brainer.amis', t) };
+export const retirerAmi = id => { const t = amis(); delete t[id]; ecrire('brainer.amis', t) };
 
 // Identifiant de record : un par niveau en mode Niveaux, un par mode sinon.
 // L'ancien identifiant « mort » (Mort subite) est lu comme « survie » (REGLES.md §3).
