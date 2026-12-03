@@ -10,6 +10,7 @@ import * as hub from './ecrans/hub.js';
 import * as ecransJeu from './ecrans/jeu.js';
 import { lancerPartie } from './ecrans/partie.js';
 import { demarrerMaj, reafficher } from './maj.js';
+import { envoiAuto } from './envoi.js';
 
 const app = document.getElementById('app');
 const canvasDecor = document.getElementById('decor');
@@ -65,6 +66,7 @@ function afficher() {
   }
   app.querySelector('h1,h2,.titre-onglet')?.setAttribute('tabindex', '-1');
   reafficher();
+  if (!etat.enPartie) envoiAuto(etat.jeux);   // envoi automatique des parties de test, si activé (au plus une fois par jour)
 }
 
 async function demarrer() {

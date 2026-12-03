@@ -5,6 +5,7 @@
 //   brainer.<jeu>.journal         10 dernières parties avec leurs événements (calibrage)
 //   brainer.profil                pseudo (modifiable) et identifiant unique (créé une fois, jamais modifié)
 //   brainer.amis                  stats importées des amis, par identifiant
+//   brainer.envois                envoi des parties de test : automatique ou non, date du dernier envoi, dernière partie envoyée par jeu
 
 const lire = (cle, defaut) => {
   try { const v = localStorage.getItem(cle); return v ? JSON.parse(v) : defaut } catch (e) { return defaut }
@@ -89,6 +90,15 @@ export function ajouterAuJournal(id, entree) {
   const j = journal(id);
   j.push(entree);
   ecrire(`brainer.${id}.journal`, j.slice(-10));
+}
+
+// Envoi des parties de test (envoi.js) : { auto, dernier, jeux: { <jeu>: date de la dernière partie envoyée } }.
+export const envois = () => ({ auto: false, dernier: null, jeux: {}, ...lire('brainer.envois', {}) });
+export const envoiAutomatique = auto => { const e = envois(); e.auto = !!auto; ecrire('brainer.envois', e); return e };
+export function noterEnvoi(id, date) {
+  const e = envois();
+  e.jeux[id] = date; e.dernier = new Date().toISOString();
+  ecrire('brainer.envois', e);
 }
 
 // Toutes les données Brainer de ce navigateur (export) ; effacement complet.

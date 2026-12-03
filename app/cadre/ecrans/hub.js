@@ -1,7 +1,8 @@
 // Onglets du hub : Jeux, Stats, Réglages (REGLES.md §7, maquette, planche Hub).
 import { CATEGORIES, modesDu, nomDuMode } from '../registre.js';
 import { icone } from '../icones.js';
-import { stats as statsDe, reglages as lireReglages, changerReglage, toutesLesDonnees, effacerTout, profil, changerPseudo, amis, ajouterAmi, retirerAmi } from '../stockage.js';
+import { stats as statsDe, reglages as lireReglages, changerReglage, toutesLesDonnees, effacerTout, profil, changerPseudo, amis, ajouterAmi, retirerAmi, envois, envoiAutomatique } from '../stockage.js';
+import { aEnvoyer, envoyer } from '../envoi.js';
 import { VITRINE, codeStats, lienStats, lireCode, mesParties, resumeJeu } from '../partage.js';
 import { svgQR } from '../qr.js';
 import { nombre, lancerDecor, toast, confirmer, copier } from '../ui.js';
@@ -154,14 +155,18 @@ async function importer(a) {
 }
 
 // Partage : Vitrine (QR + lien), Mes stats (code), Mes parties (mode développeur).
-export function partage({ app, jeux, sous, aller }) {
+export function partage({ app, jeux, sous, aller, rafraichir }) {
   const dev = lireReglages().dev;
-  const onglet = ['vitrine', 'stats', ...(dev ? ['parties'] : [])].includes(sous) ? sous : 'vitrine';
+  const onglet = ['vitrine', 'stats', 'parties'].includes(sous) ? sous : 'vitrine';
   if (onglet !== sous) return aller(`#partage/${onglet}`);
   const moi = profil();
-  const noms = [['vitrine', 'Vitrine'], ['stats', 'Mes stats'], ...(dev ? [['parties', 'Mes parties']] : [])];
+  const noms = [['vitrine', 'Vitrine'], ['stats', 'Mes stats'], ['parties', 'Mes parties']];
   const lien = onglet === 'stats' ? lienStats(codeStats(jeux)) : VITRINE;
   const p = onglet === 'parties' ? mesParties(jeux) : null;
+  // Mes parties (docs/retours-joueurs.md) : envoi au formulaire de l'équipe, automatique (désactivé par défaut) ou immédiat.
+  const e = envois(), reste = onglet === 'parties' ? aEnvoyer(jeux) : [];
+  const nReste = reste.reduce((n, x) => n + x.parties.length, 0);
+  const quand = d => { const t = new Date(d); return `${t.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} ${t.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` };
   const corps = {
     vitrine: `<p class="aide">Fais découvrir Brainer : ton ami scanne le code ou ouvre le lien.</p>${svgQR(VITRINE, { titre: 'QR code de la vitrine' })}
       <p class="lien-texte">${VITRINE.replace('https://', '').replace(/\/$/, '')}</p>
@@ -169,19 +174,30 @@ export function partage({ app, jeux, sous, aller }) {
     stats: `<p class="aide">Ton ami scanne ce code ou colle le lien dans Brainer pour comparer vos stats.</p>${svgQR(lien, { e: 'L', titre: 'QR code de mes stats' })}
       <p class="lien-texte">${echap(moi.pseudo)} · ${moi.id}</p>
       <button class="btn principal" data-a="copier">Copier mon code</button><button class="btn discret" data-a="importer">Importer le code d’un ami</button>`,
-    parties: p && `<p class="aide">Journal de tes dernières parties (réglages, réponses, temps) pour calibrer les jeux. Rien n’est envoyé sans toi.</p>
-      <div class="liste" style="margin:12px 0 0;text-align:left"><div><span>${p.n} partie${p.n > 1 ? 's' : ''}<small>${p.jeux.map(id => jeux.find(g => g.id === id)?.nom || id).join(', ') || 'Aucune partie enregistrée'}</small></span>
-      <span class="identifiant">${Math.max(1, Math.round(p.texte.length / 1024))} Ko</span></div></div>
-      <button class="btn principal" data-a="copier" ${p.n ? '' : 'disabled'}>Copier mes parties</button><button class="btn discret" data-a="fichier" ${p.n ? '' : 'disabled'}>Partager le fichier…</button>`
+    parties: `<p class="aide">Envoie tes parties pour régler la difficulté des jeux : scores, niveaux, dates, type d’appareil et ton identifiant. Ton pseudo n’est pas envoyé.</p>
+      <div class="liste" style="margin:12px 0 0;text-align:left">
+        <div><span>Envoi automatique<small>Une fois par jour, quand Brainer est ouvert</small></span><button class="interrupteur" role="switch" aria-checked="${e.auto}" aria-label="Envoi automatique" data-a="auto"></button></div>
+        <div><span>À envoyer<small>${nReste ? reste.map(x => jeux.find(g => g.id === x.jeu)?.nom || x.jeu).join(', ') : 'Tout est envoyé'}</small></span><span class="identifiant">${nReste ? `${nReste} partie${nReste > 1 ? 's' : ''}` : '0'}</span></div>
+        <div><span>Dernier envoi<small>Identifiant ${moi.id}</small></span><span class="identifiant">${e.dernier ? quand(e.dernier) : 'jamais'}</span></div></div>
+      <button class="btn principal" data-a="envoyer-parties" ${nReste ? '' : 'disabled'}>Envoyer maintenant</button>
+      ${dev ? `<button class="btn discret" data-a="copier" ${p.n ? '' : 'disabled'}>Copier mes parties</button>` : ''}
+      <p class="aide" style="font-size:12.5px;margin-top:10px">Stocké dans Google Forms, lu seulement par l’équipe Brainer, effacé une fois le jeu calibré (12 mois au plus). Pour faire effacer tes parties, donne ton identifiant.</p>`
   };
   app.innerHTML = `<section class="ecran"><a class="retour-hub" href="#${depuis}">${depuis === 'stats' ? 'Stats' : 'Réglages'}</a>
-    <div class="carte milieu partage"><h2>Partager${onglet === 'parties' ? '<span class="badge-dev">dév</span>' : ''}</h2>
+    <div class="carte milieu partage"><h2>Partager</h2>
     <div class="segments plein" role="tablist" aria-label="Que partager">${noms.map(([k, n]) => `<button role="tab" data-onglet="${k}" aria-pressed="${k === onglet}" aria-selected="${k === onglet}">${n}</button>`).join('')}</div>
     ${corps[onglet]}</div></section>`;
   app.querySelector('.carte').addEventListener('click', async e => {
     const o = e.target.closest('[data-onglet]')?.dataset.onglet;
     if (o) return aller(`#partage/${o}`);
     const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'auto') { envoiAutomatique(!envois().auto); return rafraichir() }
+    if (a === 'envoyer-parties') {
+      const b = e.target.closest('button'); b.disabled = true; b.textContent = 'Envoi…';
+      const r = await envoyer(jeux);
+      toast(r.ok ? `${r.n} partie${r.n > 1 ? 's' : ''} envoyée${r.n > 1 ? 's' : ''}` : r.raison === 'hors ligne' ? 'Hors ligne : réessaie plus tard' : 'Envoi interrompu : réessaie plus tard');
+      return rafraichir();
+    }
     if (a === 'copier') toast(await copier(onglet === 'parties' ? p.texte : lien) ? (onglet === 'parties' ? 'Parties copiées' : 'Lien copié') : 'Copie impossible');
     if (a === 'envoyer') { try { await navigator.share({ title: 'Brainer', text: 'Des mini-jeux pour entraîner ton cerveau', url: VITRINE }) } catch (er) {} }
     if (a === 'importer') { const t = await saisir({ titre: 'Code d’un ami', texte: 'Colle le code ou le lien reçu.', oui: 'Importer' }); if (t != null && await importer(lireCode(t))) aller('#stats') }
