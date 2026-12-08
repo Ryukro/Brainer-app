@@ -508,13 +508,16 @@ function moteur(cv, opts) {
     if (S.demo) { if (st.st === tr.dest) st.pulse = 1; return; }
     if (st.st === tr.dest) {
       const d = cur(); let pts = d.b + (S.serie >= d.S ? d.Bq + (S.bonusK++ < d.Br ? 1 : 0) : 0);   // b, puis le bonus de série
-      if (gm === 'survie' && S.pk >= MS_STEP) pts = 0;   // Terminus : 6 trains payés par palier (trains arrivés pendant l'attente du nouveau réseau)
+      // Terminus (REGLES.md §5, échelle de Survie) : un train vaut la valeur commune 1 000 × palier ÷ seuil, que le cadre convertit
+      // (palier de 6 trains = 1 000 points) ; seuls 6 trains sont payés par palier (trains arrivés pendant l'attente du nouveau réseau)
+      const Lt = pointNow();   // palier du train (avant une éventuelle montée)
+      if (gm === 'survie') pts = S.pk >= MS_STEP ? 0 : 1000 * Lt / nTrains(Math.min(10, Lt));
       if (gm === 'balayage') S.pOk++;
       if (gm === 'survie') S.pk++;
       if (gm === 'survie' && !S.hold && S.pk >= MS_STEP) {
         const prev = S.palier, skip = S.clean && prev + 2 <= MS_SKIP_TO;
-        const gain = (S.clean ? 0.4 * palierVal(prev) : 0) + (skip ? palierVal(prev + 1) : 0);   // palier sans raté, palier sauté
-        if (gain) { S.score += gain; opts.signaler('bonus', { points: gain }); S.popups.push({ x: W / 2, y: H * 0.28, text: '+' + fmt(gain) + (skip ? ' · palier sauté' : ' · sans raté'), life: 1.6, col: '#9be564' }); }
+        // le cadre crédite un palier sauté de sa valeur (REGLES.md §5) : plus de bonus propre au jeu
+        if (skip) S.popups.push({ x: W / 2, y: H * 0.28, text: 'Palier sauté', life: 1.6, col: '#9be564' });
         S.palier = prev + (skip ? 2 : 1); S.pk = 0; S.clean = true;
         S.log.paliers.push({ palier: S.palier, t: +S.el.toFixed(2) });
         opts.signaler('niveau', { niveau: S.palier });
@@ -531,9 +534,9 @@ function moteur(cv, opts) {
         }
       }
       S.score += pts; S.serie++; S.ok++; S.bestSerie = Math.max(S.bestSerie, S.serie);
-      opts.signaler('reussite', { points: pts, niveau: pointNow() });
+      opts.signaler('reussite', { points: pts, niveau: Lt });
       st.pulse = 1;
-      if (pts) S.popups.push({ x, y: y - cell * 0.45, text: '+' + pts, life: 1, col: '#ffe08a' });
+      if (pts) S.popups.push({ x, y: y - cell * 0.45, text: '+' + (gm === 'survie' ? Math.round(1000 / MS_STEP) : pts), life: 1, col: '#ffe08a' });   // Terminus : la valeur convertie par le cadre
       const col = STATIONS[st.st].col;
       for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), sp = rnd(60, 170); S.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: rnd(.5, .8), col: i % 3 ? col : '#fff4e0', r: rnd(2, 4) }); }
     } else {
@@ -953,7 +956,7 @@ export default {
   id: 'aiguillages',
   nom: 'Aiguillages',
   categorie: 'att',
-  version: '0.1.2',
+  version: '0.1.3',
   accroche: 'Chaque train à sa gare.',
   couleur: { nuit: '#ffb703', jour: '#9a4f00', contraste: '#e69f00' },
   vie: '<path fill-rule="evenodd" d="M6 3h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 6v4h10V6z"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/>',
@@ -964,7 +967,7 @@ export default {
   ],
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? Environ 2 minutes de trafic.' },
-    survie: { nom: 'Terminus', etape: 'Palier', objectif: 'Jusqu’où tiendras-tu ? Le réseau grandit à chaque palier. 3 vies.' }
+    survie: { nom: 'Terminus', etape: 'Palier', objectif: 'Jusqu’où tiendras-tu ? Le réseau grandit à chaque palier. 3 vies.', montee: 6 }
   },
   niveaux: Array.from({ length: 10 }, (_, i) => ({ niveau: i + 1, seuil: nTrainsDu(i + 1), gares: PT[i + 1].g, trains: nTrainsDu(i + 1) })),
   importer,

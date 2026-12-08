@@ -50,8 +50,10 @@ export const modeCommun = mode => (mode === 'mort' ? 'survie' : mode);
 export const cleRecord = (mode, niveau) => (modeCommun(mode) === 'niveaux' ? `niveaux-${niveau}` : modeCommun(mode));
 
 export function stats(id) {
-  const s = lire(`brainer.${id}.stats.v2`, null) || { parties: [], records: {} };
+  const lu = lire(`brainer.${id}.stats.v2`, null), s = lu || { parties: [], records: {}, echelleSurvie: 2 };
   s.parties ||= []; s.records ||= {};
+  // Échelle de Survie du 08/12/2026 (REGLES.md §5 et §6) : l'ancien record de Survie ne se compare pas, remis à zéro une fois.
+  if (lu && !s.echelleSurvie) { if (s.records.survie) s.records.survie.score = 0; s.echelleSurvie = 2; ecrire(`brainer.${id}.stats.v2`, s) }
   return s;
 }
 
@@ -81,7 +83,7 @@ export function importerSiBesoin(jeu) {
   if (typeof jeu.importer !== 'function' || lire(`brainer.${jeu.id}.stats.v2`, null)) return;
   try {
     const s = jeu.importer();
-    ecrire(`brainer.${jeu.id}.stats.v2`, { parties: s?.parties || [], records: s?.records || {} });
+    ecrire(`brainer.${jeu.id}.stats.v2`, { parties: s?.parties || [], records: s?.records || {} });   // stats d'un prototype : ancienne échelle de Survie, remise à zéro par stats()
   } catch (e) { console.error(`[${jeu.id}] reprise des stats :`, e) }
 }
 

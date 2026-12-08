@@ -6,7 +6,7 @@ import * as C from './coeur.js';
 import * as D from './dessin.js';
 import * as Su from './succes.js';
 
-const VERSION = '0.2.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.2.1';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const { DX, DY, OUVERTURE, GLISSE, TRESOR, TOTEM, MORT, lisse } = D;
 const GRONDE = 1.8, ORAGE = 1.5, TOAST = 2.6;
 const hash = q => { const v = Math.sin(q) * 43758.5453; return v - Math.floor(v) };
@@ -544,7 +544,7 @@ export default {
   id: 'dedale',
   nom: 'Dédale',
   categorie: 'vis',
-  version: '0.2.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.2.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Guide le marcheur, trouve la sortie.',
   couleur: { nuit: '#e9a868', jour: '#94501f', contraste: '#f0a35c' },
   vie: '<path d="M9 2.6a3 3 0 0 1 6 0V4h-1.6V2.7a1.4 1.4 0 0 0-2.8 0V4H9z"/><path d="M7 5h10l-1.5 2.4h-7z"/><path fill-rule="evenodd" d="M8.5 8h7v10h-7zM12 10c1.4 1.6 1.7 2.9 1.2 3.9a1.4 1.4 0 0 1-2.4 0c-.5-1-.2-2.3 1.2-3.9z"/><path d="M7 18.6h10L16 21H8z"/>',
@@ -556,7 +556,7 @@ export default {
   ],
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? Une expédition de 3 salles.' },
-    survie: { nom: 'Évasion', objectif: 'T’échapperas-tu du tombeau ? Chaque piège coûte une vie, le tombeau ne pardonne pas.' }
+    survie: { nom: 'Évasion', objectif: 'T’échapperas-tu du tombeau ? Chaque piège coûte une vie, le tombeau ne pardonne pas.', montee: 3 }
   },
   niveaux: C.NIVEAUX,
   seuilAu: L => C.parametres(L).seuil,

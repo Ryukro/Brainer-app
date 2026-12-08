@@ -573,14 +573,14 @@ export default {
   id: 'averse',
   nom: 'Averse',
   categorie: 'num',
-  version: '0.1.1',
+  version: '0.1.2',
   accroche: 'Les calculs tombent du ciel. Résous-les avant qu’ils touchent le sol.',
   couleur: { nuit: '#5fc4ff', jour: '#1d64b5', contraste: '#56b4e9' },
   vie: '<path d="M12 2.5S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z"/>',
   tutoriel: TUTO.map(c => ({ titre: c.t, texte: c.x, dessin: c.img ? photo(c.img) : illustration(c.s) })),
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 2 min, dont une rafale finale.' },
-    survie: { nom: 'Tempête', objectif: 'Jusqu’où tiendras-tu dans un orage sans fin ? 3 gouttes au sol et c’est fini.' }
+    survie: { nom: 'Tempête', objectif: 'Jusqu’où tiendras-tu dans un orage sans fin ? 3 gouttes au sol et c’est fini.', montee: L => nGouttes(Math.min(10, L)) / 2 }
   },
   niveaux: Array.from({ length: 10 }, (_, i) => ({ niveau: i + 1, seuil: nGouttes(i + 1) })),
   importer,

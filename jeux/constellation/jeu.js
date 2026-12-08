@@ -438,7 +438,7 @@ export default {
   id: 'constellation',
   nom: 'Constellation',
   categorie: 'mem',
-  version: '0.1.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair (= VERSION)
+  version: '0.1.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair (= VERSION)
   accroche: 'Des étoiles numérotées s’éteignent. Rallume-les dans l’ordre et révèle la constellation.',
   couleur: { nuit: '#b8a6ff', jour: '#5b3fd1', contraste: '#cc79a7' },
   vie: '<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/>',
@@ -446,7 +446,7 @@ export default {
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 10 constellations, 2 min.' },
     chrono: { nom: 'Météores', objectif: 'Combien de constellations en 2 min ? 30 s de montée, puis pleine intensité.', charge: 10 },
-    survie: { nom: 'Éclipse', etape: 'Niveau', objectif: 'Jusqu’où tiendras-tu ? Un niveau de plus toutes les 5 constellations, deux si sans faute. 3 vies.' }
+    survie: { nom: 'Éclipse', etape: 'Niveau', objectif: 'Jusqu’où tiendras-tu ? Un niveau de plus toutes les 5 constellations, deux si sans faute. 3 vies.', montee: 5 }
   },
   // Seuil de référence (§5) : constellations réussies en 2 min de jeu actif par un joueur de référence, estimées à
   // affichage + 0,45 s par étoile (à calibrer). Sert à Météores et Éclipse ; en Niveaux, le jeu donne ses points (1 000 × niveau au plus).

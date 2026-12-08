@@ -380,7 +380,7 @@ export default {
   id: 'trampolines',
   nom: 'Trampolines',
   categorie: 'mem',
-  version: '0.1.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.1.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Retiens les trampolines, devine où sort la balle.',
   couleur: { nuit: '#f08cff', jour: '#9c1fb0', contraste: '#e7a0ff' },
   vie: '<path fill-rule="evenodd" d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM3.4 10.7h17.2v2.6H3.4z"/>',
@@ -388,7 +388,7 @@ export default {
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 10 grilles, 2 min.' },
     chrono: { nom: 'Parade', objectif: 'Combien de grilles justes en 1 min, à pleine charge ?', charge: C.CHARGE_CHRONO },
-    survie: { nom: 'Voltige', objectif: 'Jusqu’où tiendras-tu ? Un niveau de plus toutes les 3 grilles justes. 3 vies.' }
+    survie: { nom: 'Voltige', objectif: 'Jusqu’où tiendras-tu ? Un niveau de plus toutes les 3 grilles justes. 3 vies.', montee: 3 }
   },
   niveaux: C.NIVEAUX,
   seuilAu: () => C.GRILLES,

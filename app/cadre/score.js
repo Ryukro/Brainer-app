@@ -9,6 +9,17 @@ export function seuil(jeu, L) {
 
 export const valeur = (jeu, L) => (1000 * L) / seuil(jeu, L);
 
+// Échelle de Survie (REGLES.md §5) : un niveau franchi vaut 1 000 points (finir le niveau N = partie parfaite de Niveaux au niveau N). Le jeu déclare sa montée
+// (modes.survie.montee : réussites par niveau, nombre ou fonction du niveau) ; les points de ses réussites
+// et bonus sont multipliés par seuil ÷ (L × montée). Sans montée déclarée : facteur 1 (ancienne échelle).
+export function montee(jeu, L) {
+  const m = jeu.modes?.survie?.montee;
+  const n = typeof m === 'function' ? m(L) : m;
+  return n > 0 ? n : null;
+}
+export const facteurSurvie = (jeu, L) => { const n = montee(jeu, L); return n ? seuil(jeu, L) / (L * n) : 1 };
+export const valeurNiveauSurvie = () => 1000;
+
 // Score maximal d'une partie : 1 000 × niveau en Niveaux, 1 000 × niveau de la charge en Chrono, aucun en Survie.
 export function maximum(jeu, mode, niveau) {
   if (mode === 'niveaux') return 1000 * niveau;

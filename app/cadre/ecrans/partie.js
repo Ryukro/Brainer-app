@@ -12,7 +12,7 @@
 import { modesDu, nomDuMode, NOM_COMMUN } from '../registre.js';
 import { vies as dessinVies } from '../icones.js';
 import { enregistrer, ajouterAuJournal, reglages } from '../stockage.js';
-import { valeur, maximum, precision } from '../score.js';
+import { valeur, maximum, precision, montee, facteurSurvie, valeurNiveauSurvie } from '../score.js';
 import { nombre, pourcent, dimensionner } from '../ui.js';
 
 const DUREE = 120000;   // Niveaux et Chrono : 2 minutes de jeu
@@ -23,6 +23,8 @@ const minutes = ms => { const s = Math.ceil(Math.max(0, ms) / 1000); return `${M
 export function lancerPartie(ctx, mode, niveau) {
   const { app, jeu } = ctx;
   const survie = mode === 'survie';
+  const echelle = survie && montee(jeu, 1) != null;   // échelle de Survie (REGLES.md §5) : le cadre tient le score
+  const f = L => (echelle ? facteurSurvie(jeu, L) : 1);
   const etape = (survie && jeu.modes.survie.etape) || 'Niveau';
   const st = { score: 0, serie: 0, meilleure: 0, reussites: 0, erreurs: 0, vies: VIES, restant: DUREE,
     niveau, atteint: niveau, total: DUREE, tempsJeu: false, pause: false, finie: false, terminee: false, debut: Date.now(), evts: [] };
@@ -59,7 +61,7 @@ export function lancerPartie(ctx, mode, niveau) {
     if (type === 'temps' || type === 'etat') { if (st.evts.length) st.evts.pop() }
     if (type === 'reussite') {
       const L = d.niveau ?? st.atteint;
-      st.score += d.points ?? valeur(jeu, L);
+      st.score += (d.points ?? valeur(jeu, L)) * f(L);
       st.serie++; st.meilleure = Math.max(st.meilleure, st.serie); st.reussites++;
     } else if (type === 'erreur') {
       st.serie = 0; st.erreurs++;
@@ -68,13 +70,14 @@ export function lancerPartie(ctx, mode, niveau) {
       st.vies = Math.max(0, st.vies - 1);
       if (st.vies === 0) terminer();
     } else if (type === 'bonus') {
-      st.score += d.points || 0;
+      st.score += (d.points || 0) * f(st.atteint);
     } else if (type === 'temps') {
       st.tempsJeu = true; st.restant = d.restant; if (d.total) st.total = d.total;
     } else if (type === 'niveau') {
+      if (echelle) for (let L = st.atteint + 1; L < d.niveau; L++) st.score += valeurNiveauSurvie(L);   // niveau sauté : crédité de 1 000
       st.atteint = Math.max(st.atteint, d.niveau);
     }
-    if (typeof d.score === 'number') st.score = d.score;
+    if (typeof d.score === 'number' && !echelle) st.score = d.score;
     if (typeof d.serie === 'number') { st.serie = d.serie; st.meilleure = Math.max(st.meilleure, d.serie) }
     if (type === 'fin') return finir(d.stats || [], d.journal);
     majBandeau();

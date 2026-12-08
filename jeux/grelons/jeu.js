@@ -414,7 +414,7 @@ export default {
   id: 'grelons',
   nom: 'Grêlons',
   categorie: 'att',
-  version: '0.2.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.2.3',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'La grêle tombe, puis fond. Combien de glaçons ?',
   couleur: { nuit: '#7cf0c8', jour: '#0b6e52', contraste: '#5ee8b8' },
   vie: '<path d="M12 2.6 20.2 7 12 11.4 3.8 7z"/><path d="M3.4 8.1l7.9 4.3v9L3.4 17.1z"/><path d="M20.6 8.1l-7.9 4.3v9l7.9-4.3z"/>',
@@ -425,7 +425,7 @@ export default {
   ],
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 10 grêles au niveau choisi.' },
-    survie: { nom: 'Blizzard', objectif: 'Jusqu’où tiendras-tu ? Un niveau de plus toutes les 3 grêles. 3 vies.' }
+    survie: { nom: 'Blizzard', objectif: 'Jusqu’où tiendras-tu ? Un niveau de plus toutes les 3 grêles. 3 vies.', montee: 3 }
   },
   niveaux: C.NIVEAUX,
   seuilAu: C.seuilAu,
