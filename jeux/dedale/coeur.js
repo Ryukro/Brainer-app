@@ -1,48 +1,44 @@
-// Dédale — cœur du jeu (logique pure, sans affichage, testable sous Node).
+// Dédale — cœur du jeu (logique pure, sans affichage, testable sous Node). Version « boussole » (0.2.0).
 // Spec : jeux/dedale/fiche.md (§3 règles, §4 modes, §5 niveaux, §10 paramètres).
-// Directions : 0 nord, 1 est, 2 sud, 3 ouest (nord = haut de l'écran). Une case c = y × t + x ; op[c] : bits des côtés ouverts.
-// Le joueur commande le marcheur avec une croix dans le sens de l'écran ; la carte donne, à chaque carrefour,
-// une flèche du point de vue du marcheur. Seul l'angle entre le marcheur et l'écran fait la difficulté.
+// Le marcheur avance case par case ; le joueur le commande avec une rosace relative à son cap (devant, sa droite,
+// derrière, sa gauche). Une salle : un labyrinthe à boucles, des pièges, parfois une clé ; il existe toujours un chemin
+// sans aucun piège du départ à la clé, puis de la clé à la sortie.
 
-// ---------- Les 10 niveaux (fiche §5) ----------
-// t : côté du labyrinthe ; angles : carrefours abordés [face au nord (0°), de côté (90°), face au sud (180°)] ;
-// depart : orientation au départ ; dt : raisons des demi-tours (p piège, k clé de la sortie, g clé d'une grille) ;
-// noir : ce que l'obscurité cache à la fin de l'extinction ; tb : secondes restantes pour le bonus de temps plein.
+// ---------- Niveaux (fiche §5) ----------
+// Une nouveauté par niveau. t : côté ; boucles : part des culs-de-sac rouverts ; pv : pièges visibles (au moins,
+// environ un pour cinq cases du chemin) ; pa : pièges activés ; noir : quarts dans le noir à la fin de l'extinction ;
+// aide : la rosace tourne avec le marcheur ; rot : un orage fait tourner la rosace toutes les rot secondes ;
+// cle : sortie fermée, clé à aller chercher ; dur : temps de l'expédition (s, mode Niveaux).
 const BASE = [
-  { t: 5, angles: [2, 0, 0], depart: 0, dt: '' },
-  { t: 5, angles: [2, 1, 0], depart: 0, dt: '' },
-  { t: 7, angles: [3, 1, 0], depart: 0, dt: '' },
-  { t: 7, angles: [2, 3, 0], depart: 0, dt: '' },
-  { t: 7, angles: [2, 3, 1], depart: 0, dt: '' },
-  { t: 7, angles: [1, 3, 2], depart: 0, dt: 'p', noir: { cds: 2, piegesMax: 0 } },
-  { t: 9, angles: [1, 2, 3], depart: 0, dt: 'k', noir: { quarts: 1 } },
-  { t: 9, angles: [0, 3, 4], depart: 1, dt: 'p', noir: { quarts: 2, pieges: 1 } },
-  { t: 9, angles: [0, 3, 4], depart: 2, dt: 'pk', noir: { quarts: 2 } },
-  { t: 9, angles: [0, 3, 5], depart: 2, dt: 'pk', noir: { quarts: 3, pieges: 1 }, tb: 75 }
+  { t: 5, boucles: 0.3, pv: 0, pa: 0, aide: 1, dur: 90 },
+  { t: 5, boucles: 0.3, pv: 2, pa: 0, aide: 1, dur: 90 },
+  { t: 7, boucles: 0.35, pv: 2, pa: 0, aide: 1, dur: 120 },
+  { t: 7, boucles: 0.35, pv: 3, pa: 0, aide: 1, dur: 120 },
+  { t: 7, boucles: 0.4, pv: 3, pa: 0, dur: 120 },
+  { t: 7, boucles: 0.4, pv: 3, pa: 0, noir: 1, dur: 120 },
+  { t: 9, boucles: 0.45, pv: 3, pa: 2, noir: 1, dur: 180 },
+  { t: 9, boucles: 0.45, pv: 3, pa: 2, noir: 1, rot: 30, dur: 180 },
+  { t: 9, boucles: 0.5, pv: 4, pa: 2, noir: 1, rot: 27, cle: 1, dur: 180 },
+  { t: 9, boucles: 0.5, pv: 4, pa: 3, noir: 2, rot: 20, cle: 1, dur: 180 }
 ];
-export const NIVEAUX = BASE.map((p, i) => { const k = p.angles[0] + p.angles[1] + p.angles[2]; return { niveau: i + 1, ...p, k, tb: p.tb || 60, seuil: 4 * k } });
-
-export const SALLES = 3;            // salles d'une expédition (Niveaux) ; montée d'Évasion toutes les 3 salles franchies
-export const DUREE_NIVEAUX = 120;   // s, partagées entre les 3 salles (horloge arrêtée pendant que le marcheur marche)
-export const DUREE_SALLE = 60;      // s, Évasion : au plus 1 minute par salle
-
-// Paramètres au niveau L, y compris au-delà de 10 (Évasion : +1 carrefour par niveau, de côté et face au sud en alternance,
-// jusqu'à 16 carrefours ; labyrinthe de 11 au-delà de 12 carrefours ; départ et clé variés).
-export function parametres(L) {
-  if (L <= 10) return NIVEAUX[Math.max(1, L) - 1];
-  const p = NIVEAUX[9], d = Math.min(8, L - 10), angles = [0, 3 + Math.floor(d / 2), 5 + Math.ceil(d / 2)], k = angles[1] + angles[2];
-  return { ...p, niveau: L, t: k > 12 ? 11 : 9, angles, k, depart: [2, 1, 3][(L - 10) % 3], dt: (L - 10) % 2 ? 'pg' : 'pk', seuil: 4 * k };
+export const SALLES = 3;   // une expédition (Niveaux) ; en Évasion, le niveau monte toutes les 3 salles franchies
+// Seuil de référence (REGLES §5, jeu à charge fixe) : l'expédition parfaite, 3 salles franchies au plus près du plus
+// court chemin, sans chute ni plus de 2 butées. Chaque salle vaut au plus 1000 × L / 3.
+export const NIVEAUX = BASE.map((p, i) => ({ niveau: i + 1, ...p, seuil: SALLES }));
+export function parametres(L) {   // au-delà de 10 (Évasion) : 9 × 9, orage de plus en plus fréquent (15 s au plus vite)
+  if (L <= 10) return NIVEAUX[L - 1];
+  return { ...NIVEAUX[9], niveau: L, rot: Math.max(15, 20 - (L - 10) * 0.5), seuil: SALLES };
 }
-
-// Durée de l'extinction des lanternes (s) : 40 en Niveaux (2 min ÷ 3 salles), 60 en Évasion, puis −5 par niveau au-delà de 10 (≥ 30).
-export const dureeExtinction = (mode, L) => mode === 'survie' ? Math.max(30, 60 - 5 * Math.max(0, L - 10)) : 40;
-
-// ---------- Score (fiche §4) ----------
-// Un carrefour juste au premier appui vaut b ; une expédition sans faute gagne en plus le bonus de temps, jusqu'à B.
-// Parfait = 3 salles × k carrefours × b + B = 1 000 × L.
-export const pointsCarrefour = L => Math.floor(750 * L / (SALLES * parametres(L).k));
-export const bonusMax = L => 1000 * L - SALLES * parametres(L).k * pointsCarrefour(L);
-export const bonusTemps = (L, restant) => Math.round(bonusMax(L) * Math.min(1, Math.max(0, restant) / parametres(L).tb));
+export const DUREE_SALLE_EVASION = L => L <= 2 ? 40 : L <= 6 ? 50 : 70;   // s par salle en Évasion
+export const FRONT = 30, FRONT_EVASION = 15;   // le front part à 30 s de la fin (Niveaux), 15 s de la fin de la salle (Évasion)
+export const VIES_CACHEES = 3;                  // contacts avec le front tolérés ; le suivant tue
+export const PERIODE = 2.4;                     // pièges activés : cycle (s) ; pointes sorties de 0,6 à 1, tremblement de 0,45 à 0,6
+export const EXTINCTION = 40;                   // s : extinction des lanternes à éteindre
+export const etatActif = (a, t) => { const u = ((t + a.ph) % PERIODE) / PERIODE; return u >= 0.6 ? 'haut' : u >= 0.45 ? 'tremble' : 'bas' };
+// Points d'une salle franchie : 1000 × L / 3, au complet jusqu'à 25 % d'appuis de plus que le plus court chemin.
+export const pointsSalle = (L, court, appuis, brut = false) => { const v = 1000 * L / SALLES * Math.min(1, (court * 1.25) / Math.max(1, appuis)); return brut ? v : Math.round(v) };
+// Niveau parfait : les 3 salles, aucune chute, 2 butées au plus ; le coffre livre alors le totem du niveau.
+export const parfait = (salles, chutes, butees) => salles >= SALLES && chutes === 0 && butees <= 2;
 
 // ---------- Hasard (graine pour les tests) ----------
 export function hasard(graine) {
@@ -62,15 +58,11 @@ const piocher = (tab, rnd) => tab[Math.floor(rnd() * tab.length)];
 // ---------- Grille ----------
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 export const voisin = (t, c, d) => { const x = c % t + DX[d], y = Math.floor(c / t) + DY[d]; return x >= 0 && y >= 0 && x < t && y < t ? y * t + x : -1 };
-export const centre = t => (t - 1) / 2 * (t + 1);
+export const centre = t => { const m = Math.floor((t - 1) / 2); return m * t + m };   // côté pair : la case juste au-dessus à gauche du milieu
 export const ouvertures = (op, c) => (op[c] & 1) + (op[c] >> 1 & 1) + (op[c] >> 2 & 1) + (op[c] >> 3 & 1);
-const bords = (t, c) => [0, 1, 2, 3].filter(d => voisin(t, c, d) < 0);
-export const tourner = (cap, f) => f === '↑' ? cap : f === '←' ? (cap + 3) % 4 : (cap + 1) % 4;
-const relative = (cap, d) => d === cap ? '↑' : d === (cap + 3) % 4 ? '←' : '→';
-export const angle = cap => cap === 0 ? 0 : cap === 2 ? 2 : 1;   // 0 : 0°, 1 : 90°, 2 : 180°
 
 // Labyrinthe parfait (arbre), croissance mixte (moitié la plus récente, moitié au hasard) : couloirs et carrefours.
-function labyrinthe(t, rnd) {
+export function labyrinthe(t, rnd) {
   const op = new Uint8Array(t * t), vu = new Uint8Array(t * t), cc = centre(t), pile = [cc];
   vu[cc] = 1;
   while (pile.length) {
@@ -82,129 +74,71 @@ function labyrinthe(t, rnd) {
   }
   return op;
 }
-const ouvert = (op, grille, cle, c) => {
-  let o = op[c];
-  if (grille && cle) { if (c === grille.a) o |= 1 << grille.d; if (c === grille.b) o |= 1 << ((grille.d + 2) % 4) }
-  return o;
-};
 
-// ---------- Parcours d'une salle : les étapes que le joueur traverse ----------
-// Le marcheur suit seul les couloirs. Il s'arrête : à chaque carrefour (le joueur commande la direction de la flèche),
-// devant un piège (le joueur commande le demi-tour), à la sortie. Au fond du cul-de-sac de la clé, il la ramasse et fait
-// demi-tour seul ; avec la clé, la grille et la sortie fermée s'ouvrent.
-// Renvoie [{ type: 'carrefour' | 'piege' | 'cle' | 'sortie', c, cap, attendu?, fleche?, angle?, piege?, chemin }] ou null ;
-// chemin : cases parcourues depuis l'étape précédente (−1 − n : approche d'un piège en n, jusqu'à mi-chemin).
-export function etapes(s, fleches = s.fleches, pieges = s.pieges) {
-  const { t, op, grille, cle, fermee } = s, out = [];
-  let c = s.cc, cap = s.depart, i = 0, aCle = false, chemin = [c];
-  for (let g = 0; g < 900; g++) {
-    const o = ouvert(op, grille, aCle, c), os = [0, 1, 2, 3].filter(d => d !== (cap + 2) % 4 && (o >> d & 1));
-    let d;
-    if (c === s.cc && g === 0) { if (!(o >> cap & 1)) return null; d = cap }   // départ : tout droit
-    else if (!os.length) {
-      if (c === cle && !aCle) { aCle = true; out.push({ type: 'cle', c, cap, chemin }); chemin = [c]; cap = (cap + 2) % 4; continue }
-      if (i === fleches.length && bords(t, c).length && (c !== fermee || aCle)) { out.push({ type: 'sortie', c, cap, chemin }); return out }
-      return null;
-    } else if (os.length === 1) d = os[0];
-    else {
-      if (i >= fleches.length) return null;
-      const f = fleches[i++]; d = tourner(cap, f);
-      if (!os.includes(d)) return null;
-      out.push({ type: 'carrefour', c, cap, fleche: f, attendu: d, angle: angle(cap), chemin }); chemin = [c];
-    }
-    const n = voisin(t, c, d);
-    if (pieges.includes(n)) { chemin.push(-1 - n); out.push({ type: 'piege', c, cap: d, attendu: (d + 2) % 4, angle: angle(d), piege: n, chemin }); chemin = [c]; cap = (d + 2) % 4; continue }
-    c = n; cap = d; chemin.push(c);
-  }
-  return null;
+// ---------- Chemins ----------
+export function bfs(s, src, bloque = []) {
+  const { t, op } = s, d = new Int16Array(t * t).fill(-1), par = new Int16Array(t * t).fill(-1), q = [src]; d[src] = 0;
+  while (q.length) { const c = q.shift(); for (let k = 0; k < 4; k++) if (op[c] >> k & 1) { const n = voisin(t, c, k); if (d[n] < 0 && !bloque.includes(n)) { d[n] = d[c] + 1; par[n] = c; q.push(n) } } }
+  return { d, par };
 }
-export const suivre = (s, fleches, pieges) => { const e = etapes(s, fleches, pieges); return e ? e[e.length - 1].c : -1 };
+export const chemin = (s, a, b, bloque) => { const r = bfs(s, a, bloque); if (r.d[b] < 0) return null; const p = []; for (let c = b; c >= 0; c = r.par[c]) p.unshift(c); return p };
+export const dirVers = (t, a, b) => [0, 1, 2, 3].find(d => voisin(t, a, d) === b);
 
-// ---------- Génération d'une salle (fiche §3) ----------
-// Renvoie { t, cc, depart, op, portes: [sortie], fleches, etapes, pieges, piegesChemin, cle, grille, fermee, lanternes, eteintes, noirCases, cache, ok }.
-export function genererSalle(L, rnd = Math.random, essai = 0) {
-  const P = parametres(L), { t, k } = P, cc = centre(t), D0 = P.depart, depart = voisin(t, cc, D0);
-  const nP = (P.dt.match(/p/g) || []).length, CLE = P.dt.includes('k') ? 'sortie' : P.dt.includes('g') ? 'grille' : null;
-  const cible = P.angles;
-
-  // Cartes de k flèches dont les carrefours sont abordés exactement selon la composition du niveau.
-  function cartes(op, grille) {
-    const res = [], tr = [], n3 = [0, 0, 0]; let budget = 20000, cle = -1, aCle = false, parGrille = 0;
-    const rec = (c, cap, ai, fl, ro) => {
-      if (--budget < 0 || res.length > 20) return;
-      const o = ouvert(op, grille, aCle, c), os = [0, 1, 2, 3].filter(d => d !== (cap + 2) % 4 && (o >> d & 1));
-      if (!os.length) {
-        if (ai === k && bords(t, c).length && c !== cle && tr.length === nP && (!CLE || aCle) && (CLE !== 'grille' || parGrille > 0)
-          && !ro.some(x => x >= 0 && tr.includes(x))) res.push({ fleches: [...fl], route: [...ro], sortie: c, pieges: [...tr], cle });
-        if (CLE && !aCle && c !== depart && c !== cc) { cle = c; aCle = true; rec(c, (cap + 2) % 4, ai, fl, ro); cle = -1; aCle = false }
-        return;
-      }
-      const pas = (d, ai2) => {
-        const n = voisin(t, c, d), g = grille && aCle && ((c === grille.a && d === grille.d) || (c === grille.b && d === (grille.d + 2) % 4));
-        if (g) parGrille++;
-        ro.push(n); rec(n, d, ai2, fl, ro); ro.pop();
-        if (g) parGrille--;
-      };
-      if (os.length === 1) { const d = os[0]; if (tr.includes(voisin(t, c, d))) return; pas(d, ai); return }
-      if (ai === k) return;
-      const a = angle(cap); if (n3[a] >= cible[a]) return;   // composition dépassée
-      n3[a]++;
-      const choix = [];
-      for (const d of os) {
-        const n = voisin(t, c, d);
-        if (tr.includes(n)) continue;
-        choix.push([d, 0]);
-        if (tr.length < nP && n !== cc && n !== depart && ouvertures(op, n) > 1) choix.push([d, 1]);
-      }
-      for (const [d, piege] of melanger(choix, rnd)) {
-        const n = voisin(t, c, d);
-        fl.push(relative(cap, d));
-        if (piege) { tr.push(n); ro.push(-1 - n, c); rec(c, (d + 2) % 4, ai + 1, fl, ro); ro.pop(); ro.pop(); tr.pop() }
-        else pas(d, ai + 1);
-        fl.pop();
-      }
-      n3[a]--;
-    };
-    rec(depart, D0, 0, [], [cc, depart]);
-    return res;
-  }
-
-  let r = null, op, grille;
-  for (let a = 0; a < 3000 && !r; a++) {
-    op = labyrinthe(t, rnd);
-    if (!(op[cc] >> D0 & 1)) continue;
-    grille = null;
-    if (CLE === 'grille') {
-      const murs = [];
-      for (let c = 0; c < t * t; c++) for (const d of [1, 2]) {
-        const n = voisin(t, c, d);
-        if (n >= 0 && !(op[c] >> d & 1) && ![c, n].some(x => x === cc || x === depart)) murs.push({ a: c, b: n, d });
-      }
-      grille = piocher(murs, rnd);
+// ---------- Génération d'une salle ----------
+// Labyrinthe à boucles ; sortie au bord, loin du centre ; clé au bout d'un cul-de-sac à mi-distance de la sortie ;
+// pièges visibles à côté de la route, du côté où mène une inversion gauche/droite ; pièges activés sur le plus court
+// chemin, seulement là où un détour sans piège existe. Garantie : un chemin sans aucun piège, départ → clé → sortie.
+export function salle(L, rnd = Math.random) {
+  const P = parametres(L), t = P.t, cc = centre(t), pick = a => a[Math.floor(rnd() * a.length)];
+  for (let essai = 0; essai < 300; essai++) {
+    const op = labyrinthe(t, rnd);
+    for (let c = 0; c < t * t; c++) if (ouvertures(op, c) === 1 && rnd() < P.boucles) {
+      const ds = [0, 1, 2, 3].filter(d => !(op[c] >> d & 1) && voisin(t, c, d) >= 0);
+      if (ds.length) { const d = pick(ds), n = voisin(t, c, d); op[c] |= 1 << d; op[n] |= 1 << ((d + 2) % 4) }
     }
-    const res = cartes(op, grille);
-    if (!res.length) continue;
-    const cand = piocher(res, rnd);
-    if (grille && (cand.sortie === grille.a || cand.sortie === grille.b)) continue;   // jamais la sortie contre la grille
-    const s = { t, cc, depart: D0, op, grille, cle: cand.cle, fermee: CLE === 'sortie' ? cand.sortie : -1, pieges: cand.pieges };
-    const surChemin = new Set(cand.route.filter(x => x >= 0)), leurres = [...cand.pieges];
-    if (nP) for (const c of melanger([...Array(t * t).keys()], rnd)) {   // leurres : hors du chemin et loin de ses carrefours
-      if (leurres.length >= cand.pieges.length + nP + 1) break;
-      if (!surChemin.has(c) && c !== cc && c !== depart && c !== cand.cle && ouvertures(op, c) > 1 && !leurres.includes(c)
-        && ![0, 1, 2, 3].some(d => { const n = voisin(t, c, d); return n >= 0 && surChemin.has(n) && (op[c] >> d & 1) })) leurres.push(c);
+    const s = { t, cc, op, grille: null, depart: P.aide ? 0 : Math.floor(rnd() * 4), pieges: [], actifs: [], cle: -1 };
+    const D = bfs(s, cc).d, bord = [...Array(t * t).keys()].filter(c => [0, 1, 2, 3].some(d => voisin(t, c, d) < 0));
+    bord.sort((a, b) => D[b] - D[a]);
+    const sortie = pick(bord.slice(0, Math.max(2, Math.ceil(bord.length / 4))));
+    const cote = pick([0, 1, 2, 3].filter(d => voisin(t, sortie, d) < 0));
+    if (P.cle) {
+      const Ds = bfs(s, sortie).d, proche = c => c !== cc && c !== sortie && D[c] >= 2 && Ds[c] >= Math.ceil(t / 2) && Ds[c] <= t + 1, cand = [...Array(t * t).keys()].filter(proche);
+      if (!cand.length) continue;
+      const cds = cand.filter(c => ouvertures(op, c) === 1); s.cle = pick(cds.length ? cds : cand);
     }
-    s.pieges = leurres;
-    const e = etapes(s, cand.fleches);
-    if (!e || e[e.length - 1].c !== cand.sortie) continue;
-    r = { ...cand, s, e };
+    s.portes = [{ c: sortie, s: cote, ok: true, fermee: !!P.cle, n: 1 }];
+    const libre = bloque => { const a = s.cle >= 0 ? chemin(s, cc, s.cle, bloque) : [cc], b = chemin(s, s.cle >= 0 ? s.cle : cc, sortie, bloque); return a && b ? [...a, ...b.slice(1)] : null };
+    const route = libre([]), surRoute = new Set(route), interdit = c => c === cc || c === sortie || c === s.cle || s.pieges.includes(c) || s.actifs.some(a => a.c === c);
+    const cand = [];
+    for (let i = 1; i < route.length - 1; i++) {
+      const c = route[i], vin = dirVers(t, route[i - 1], c), vout = dirVers(t, c, route[i + 1]);
+      for (let d = 0; d < 4; d++) {
+        if (!(op[c] >> d & 1) || d === vout || d === (vin + 2) % 4) continue;
+        const n = voisin(t, c, d); if (surRoute.has(n) || interdit(n) || cand.some(x => x.n === n)) continue;
+        const miroir = vout !== vin && d === (2 * vin - vout + 8) % 4;   // tourner du mauvais côté mène ici
+        cand.push({ n, note: (miroir ? 2 : 1) + rnd() });
+      }
+    }
+    cand.sort((a, b) => b.note - a.note);
+    const tous = () => [...s.pieges, ...s.actifs.map(a => a.c)];
+    const pv = P.pv ? Math.max(P.pv, Math.round(route.length / 5)) : 0;
+    for (const x of cand) { if (s.pieges.length >= pv) break; if (libre([...tous(), x.n])) s.pieges.push(x.n) }
+    if (s.pieges.length < P.pv) continue;
+    const surCourt = route.slice(2, -1).filter(c => !interdit(c));
+    for (const c of [...surCourt].sort(() => rnd() - 0.5)) {
+      if (s.actifs.length >= P.pa) break;
+      if (s.actifs.some(a => Math.abs(route.indexOf(a.c) - route.indexOf(c)) < 2)) continue;
+      if (libre([...tous(), c])) s.actifs.push({ c, ph: rnd() * PERIODE });
+    }
+    if (s.actifs.length < P.pa) continue;
+    const sur = libre(tous());
+    if (!sur) continue;
+    s.route = sur; s.court = sur.length; s.routeCourte = route;
+    lanternes(s, P.noir ? { quarts: P.noir } : null, rnd);
+    if (P.noir && !s.ok) continue;
+    return s;
   }
-  if (!r) throw new Error(`Dédale : aucune salle au niveau ${L}`);
-  const cote = c => { const b = bords(t, c); let od = 0; for (let d = 0; d < 4; d++) if (op[c] >> d & 1) od = d; return b.includes((od + 2) % 4) ? (od + 2) % 4 : b[0] };
-  const salle = { ...r.s, niveau: L, portes: [{ c: r.sortie, s: cote(r.sortie), ok: true, fermee: CLE === 'sortie', n: 1 }],
-    fleches: r.fleches, etapes: r.e, piegesChemin: r.pieges, raisons: P.dt };
-  lanternes(salle, P.noir, rnd);
-  if (P.noir && !salle.ok && essai < 10) return genererSalle(L, rnd, essai + 1);
-  return salle;
+  throw new Error('salle impossible');
 }
 
 // ---------- Lanternes et obscurité (fiche §3) ----------
@@ -216,7 +150,7 @@ export function rayons(s, c) {
   for (let d = 0; d < 4; d++) { let x = c, n = 0; while (op[x] >> d & 1) { x = voisin(t, x, d); n++; m.set(x, Math.max(m.get(x) || 0, Math.max(0.45, 1 - 0.11 * n))) } }
   return m;
 }
-function lanternes(s, noir, rnd) {
+export function lanternes(s, noir, rnd) {
   const { t, op } = s, N = t * t, m = (t - 1) / 2;
   const cov = [...Array(N).keys()].map(c => rayons(s, c));
   const dist = c => Math.hypot(c % t - m, Math.floor(c / t) - m);
@@ -276,60 +210,16 @@ function lanternes(s, noir, rnd) {
   s.ok = !noir || sol.b.d < 100;
 }
 
-// ---------- Déroulé d'une partie (sans affichage) ----------
-// mode : 'niveaux' (une expédition de 3 salles) | 'survie' (Évasion : le niveau monte toutes les 3 salles franchies,
-// de 2 si les 3 sont sans faute). L'affichage parcourt salle.etapes et appelle appuyer() à chaque arrêt.
-export class Partie {
-  constructor(mode, niveau = 1, rnd = Math.random) {
-    this.mode = mode; this.rnd = rnd; this.survie = mode === 'survie';
-    this.niveau = this.survie ? 1 : niveau; this.atteint = this.niveau;
-    this.salle = null; this.salles = 0; this.franchies = 0; this.franchiesNiveau = 0; this.sansFauteNiveau = 0; this.fautesSalle = 0;
-    this.serie = 0; this.meilleureSerie = 0; this.score = 0; this.justes = 0; this.erreurs = 0; this.chutes = 0; this.totems = [];
-  }
-  get finieNiveaux() { return !this.survie && this.salles >= SALLES }
-  nouvelleSalle() { this.salle = genererSalle(this.niveau, this.rnd); this.fautesSalle = 0; this.salle.etapes.forEach(e => { e.essais = 0 }); return this.salle }
-  // Appui sur la croix à un arrêt (carrefour ou piège). Renvoie { ok, points, chute }.
-  // Juste : le marcheur repart (points seulement au premier appui d'un carrefour). Faux : erreur, il reste sur place ;
-  // devant un piège, avancer vers le piège = chute (une vie en Évasion).
-  appuyer(e, dir) {
-    e.essais++;
-    if (dir === e.attendu) {
-      let points = 0;
-      if (e.essais === 1) { this.serie++; this.meilleureSerie = Math.max(this.meilleureSerie, this.serie); if (e.type === 'carrefour') { points = pointsCarrefour(this.niveau); this.justes++ } }
-      this.score += points;
-      return { ok: true, points, chute: false };
-    }
-    const chute = e.type === 'piege' && dir === e.cap;
-    this.serie = 0; this.erreurs++; this.fautesSalle++; if (chute) this.chutes++;
-    return { ok: false, points: 0, chute };
-  }
-  // Sortie atteinte. En Évasion, renvoie { monte } si le niveau monte (totem gagné).
-  sortir() {
-    this.salles++; this.franchies++;
-    if (!this.survie) return {};
-    this.franchiesNiveau++; if (!this.fautesSalle) this.sansFauteNiveau++;
-    if (this.franchiesNiveau < SALLES) return {};
-    const saut = this.sansFauteNiveau === SALLES ? 2 : 1;
-    this.niveau += saut; this.atteint = this.niveau; this.franchiesNiveau = 0; this.sansFauteNiveau = 0;
-    this.totems.push(totem(this.niveau - 1));
-    return { monte: this.niveau };
-  }
-  // Salle non finie à temps (Niveaux : 2 min écoulées ; Évasion : minute de la salle écoulée).
-  rater() { this.salles++; this.serie = 0 }
-  // Niveaux : bonus de temps si l'expédition est entière et sans faute.
-  bonus(restant) { const b = this.franchies === SALLES && !this.erreurs ? bonusTemps(this.niveau, restant) : 0; this.score += b; return b }
-}
 
-// Totem d'un niveau franchi en Évasion, de plus en plus rare.
-export const TOTEMS = ['pierre', 'bronze', 'jade', 'or', 'obsidienne'];
-export const totem = L => TOTEMS[Math.min(TOTEMS.length - 1, Math.floor((L - 1) / 2))];
-
-// Morts d'Évasion, en rotation d'une partie à l'autre (fiche §2).
+// ---------- Morts de fin de temps, en rotation d'une partie à l'autre ----------
 export const MORTS = [
   { id: 'eau', titre: 'Englouti par les eaux', source: 'portes' },
   { id: 'sable', titre: 'Enseveli vivant', source: 'hasard' },
-  { id: 'murs', titre: 'Emmuré', source: 'portes' },
+  { id: 'pieux', titre: 'Empalé', source: 'portes' },
   { id: 'scarabees', titre: 'Dévoré par les scarabées', source: 'cds' },
   { id: 'brume', titre: 'Étouffé par la brume', source: 'portes' },
-  { id: 'feu', titre: 'Pris par les flammes', source: 'lanternes' }
+  { id: 'feu', titre: 'Réduit en cendres', source: 'lanternes' }
 ];
+// Totems de niveau (un par niveau parfait) et reliques d'Évasion (paliers 12 à 20).
+export const MATIERES = ['bois', 'argile', 'pierre', 'bronze', 'fer', 'argent', 'jade', 'or', 'lapis', 'obsidienne'];
+export const RELIQUES = [[12, 'ambre', 'Scarabée d’ambre'], [14, 'os', 'Le prêtre momifié'], [16, 'meteorite', 'Cœur de météorite'], [18, 'astrolabe', 'Astrolabe de l’explorateur'], [20, 'crane', 'Crâne de cristal']];
