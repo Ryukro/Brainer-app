@@ -6,7 +6,7 @@ import * as C from './coeur.js';
 import * as D from './dessin.js';
 import * as Su from './succes.js';
 
-const VERSION = '0.2.1';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.2.2';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const { DX, DY, OUVERTURE, GLISSE, TRESOR, TOTEM, MORT, lisse } = D;
 const GRONDE = 1.8, ORAGE = 1.5, TOAST = 2.6;
 const hash = q => { const v = Math.sin(q) * 43758.5453; return v - Math.floor(v) };
@@ -27,14 +27,17 @@ function eclair(cx, x0, y0, x1, y1, s, w) {   // un éclair en zigzag, halo puis
   const pts = [[x0, y0]], n = 9; for (let i = 1; i < n; i++) { const u = i / n, d = Math.hypot(x1 - x0, y1 - y0) * 0.12; pts.push([x0 + (x1 - x0) * u + (hash(i * 7.1 + s) - 0.5) * d, y0 + (y1 - y0) * u + (hash(i * 3.7 + s) - 0.5) * d]) } pts.push([x1, y1]);
   for (const [col, lw] of [['rgba(120,190,255,.35)', w * 4], ['rgba(170,220,255,.8)', w * 1.8], ['#ffffff', w * 0.7]]) { cx.strokeStyle = col; cx.lineWidth = lw; cx.lineJoin = 'round'; cx.beginPath(); pts.forEach(([a, b], i) => i ? cx.lineTo(a, b) : cx.moveTo(a, b)); cx.stroke() }
 }
-function sortieEffet(cx, V, r, t) {   // la lumière du jour entre par la porte de sortie, avec des poussières qui dansent
-  const { G } = V, d = V.s.portes[0].s, P0 = G.portes[0], len = G.c - G.w, c = G.c;
+function sortieEffet(cx, V, r, t) {   // la lumière du jour entre par la porte de sortie, avec des poussières qui dansent ; limitée à la case de la sortie, sous les murs
+  const { G } = V, P = V.s.portes[0], d = P.s, P0 = G.portes[0], len = G.c - G.w, c = G.c, n = V.s.t;
   cx.save(); cx.globalAlpha = r;
-  const ex = P0.gx + DX[d] * 26, ey = P0.gy + DY[d] * 26, ix = P0.gx - DX[d] * c * 1.6, iy = P0.gy - DY[d] * c * 1.6, px = -DY[d], py = DX[d];
-  const g = cx.createLinearGradient(ex, ey, ix, iy); g.addColorStop(0, 'rgba(235,245,255,.85)'); g.addColorStop(1, 'rgba(235,245,255,0)');
+  const X = G.ox + (P.c % n) * c, Y = G.oy + Math.floor(P.c / n) * c, o = 30;   // la case de la sortie, prolongée vers l'extérieur
+  cx.beginPath(); cx.rect(X + Math.min(0, DX[d]) * o, Y + Math.min(0, DY[d]) * o, c + Math.abs(DX[d]) * o, c + Math.abs(DY[d]) * o); cx.clip();
+  const ex = P0.gx + DX[d] * 26, ey = P0.gy + DY[d] * 26, ix = P0.gx - DX[d] * c, iy = P0.gy - DY[d] * c, px = -DY[d], py = DX[d];
+  const g = cx.createLinearGradient(ex, ey, ix, iy), f = 26 / (26 + c);   // f : la porte ; la moitié de la case devant elle reste presque blanche
+  g.addColorStop(0, 'rgba(240,248,255,.95)'); g.addColorStop(f, 'rgba(240,248,255,.95)'); g.addColorStop(f + (1 - f) * 0.5, 'rgba(240,248,255,.8)'); g.addColorStop(f + (1 - f) * 0.75, 'rgba(240,248,255,.25)'); g.addColorStop(1, 'rgba(240,248,255,0)');
   cx.globalCompositeOperation = 'lighter'; cx.fillStyle = g; cx.beginPath();
-  cx.moveTo(ex + px * len * 0.45, ey + py * len * 0.45); cx.lineTo(ex - px * len * 0.45, ey - py * len * 0.45); cx.lineTo(ix - px * len * 0.75, iy - py * len * 0.75); cx.lineTo(ix + px * len * 0.75, iy + py * len * 0.75); cx.fill();
-  for (let i = 0; i < 7; i++) { const u = (t * 0.15 + i / 7) % 1, w = Math.sin(t * 1.3 + i * 2) * 0.35; const x = ex + (ix - ex) * u + px * len * w * (0.45 + 0.3 * u), y = ey + (iy - ey) * u + py * len * w * (0.45 + 0.3 * u); cx.fillStyle = `rgba(255,255,255,${0.7 * Math.sin(u * Math.PI)})`; cx.fillRect(x - 1, y - 1, 2, 2) }
+  cx.moveTo(ex + px * len * 0.4, ey + py * len * 0.4); cx.lineTo(ex - px * len * 0.4, ey - py * len * 0.4); cx.lineTo(ix - px * len * 0.48, iy - py * len * 0.48); cx.lineTo(ix + px * len * 0.48, iy + py * len * 0.48); cx.fill();
+  for (let i = 0; i < 5; i++) { const u = (t * 0.15 + i / 5) % 1, w = Math.sin(t * 1.3 + i * 2) * 0.35; const x = ex + (ix - ex) * u + px * len * w * 0.45, y = ey + (iy - ey) * u + py * len * w * 0.45; cx.fillStyle = `rgba(255,255,255,${0.7 * Math.sin(u * Math.PI)})`; cx.fillRect(x - 1, y - 1, 2, 2) }
   cx.restore();
 }
 function actifs(cx, V, m, t) {   // pièges activés : dalles à pointes, visibles à une case du marcheur
@@ -110,7 +113,7 @@ function decor(canvas) {
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const e = ((ms - depart) / 1000 * V.G.c * 1.6) % (w.len + V.G.c * 6), [x, y, a] = D.position(w, Math.min(e, w.len));
     D.lumiere(V, { x, y, a: 1 }, 0);
-    cx.drawImage(V.sol, 0, 0, V.G.l, V.G.h); D.pieges(cx, V); D.lueurs(cx, V, t); D.murs(cx, V, 1); D.portes(cx, V, 1, 1); D.supports(cx, V, t); sortieEffet(cx, V, 1, t);
+    cx.drawImage(V.sol, 0, 0, V.G.l, V.G.h); D.pieges(cx, V); D.lueurs(cx, V, t); sortieEffet(cx, V, 1, t); D.murs(cx, V, 1); D.portes(cx, V, 1, 1); D.supports(cx, V, t);
     aiguille(cx, x, y, a, 1, e > w.len ? Math.max(0, 1 - (e - w.len) / (V.G.c * 2)) : 1, V.G.c);
     cx.fillStyle = 'rgba(10,19,34,.35)'; cx.fillRect(0, 0, V.G.l, V.G.h);
     raf = requestAnimationFrame(dessiner);
@@ -427,8 +430,8 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     D.lueurs(cx, V, S.t);
     if (vivante) D.noir(cx, V);
     if (vivante && V.front) frontSur(cx, V, V.front, niveauFront(V.front), S.t, S.phase === 'mort');
-    D.murs(cx, V, r); D.portes(cx, V, o, r); D.supports(cx, V, S.t);
     if (r > 0) sortieEffet(cx, V, r, S.t);
+    D.murs(cx, V, r); D.portes(cx, V, o, r); D.supports(cx, V, S.t);
     if (vivante) {
       if (chute) D.trou(cx, V.G, chute, S.t - chute.t);
       let bx = 0, by = 0; if (bute && S.t - bute.t < 0.3) { const f = Math.sin((S.t - bute.t) / 0.3 * Math.PI) * V.G.c * 0.14; bx = DX[bute.d] * f; by = DY[bute.d] * f }
@@ -441,7 +444,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     cx.restore();
   }
   function entete(V) {   // au-dessus du labyrinthe : salle (et temps de la salle en Évasion), puis le message du moment
-    const y1 = 14, y2 = Math.max(34, Math.min(44, V.G.oy - 30));
+    const y1 = survie ? 22 : 14, y2 = Math.max(34, Math.min(44, V.G.oy - 30));   // Évasion : sous la barre de temps épaisse du bandeau
     cx.textBaseline = 'middle'; cx.font = `500 12px ${coul.police}`; cx.fillStyle = coul.muted;
     cx.textAlign = 'left'; cx.fillText(survie ? `Salle ${S.salle + 1}` : `Salle ${Math.min(C.SALLES, S.salle + 1)} / ${C.SALLES}`, 12, y1);
     if (survie) { const s = Math.ceil(S.horloge); cx.textAlign = 'right'; cx.fillStyle = S.horloge <= debutFront() ? coul.err : coul.muted; cx.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, Lp.l - 12, y1) }
@@ -485,7 +488,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms;
     if (!enPause && !finie) {
       S.t += dt; avancer(dt); fx.avancer(dt);
-      if (!survie && !finie) { const restant = Math.round(S.horloge * 1000); if (Math.abs(restant - dernierTemps) >= 100 || (restant === 0 && dernierTemps !== 0)) { dernierTemps = restant; signaler('temps', { restant, total: P.dur * 1000 }) } }
+      if (!finie) { const restant = Math.round(S.horloge * 1000); if (Math.abs(restant - dernierTemps) >= 100 || (restant === 0 && dernierTemps !== 0)) { dernierTemps = restant; signaler('temps', { restant, total: dureeSalle() * 1000 }) } }   // Évasion : le temps de la salle, barre du bandeau
     }
     if (finie) return;
     rendre();
@@ -544,7 +547,7 @@ export default {
   id: 'dedale',
   nom: 'Dédale',
   categorie: 'vis',
-  version: '0.2.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.2.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Guide le marcheur, trouve la sortie.',
   couleur: { nuit: '#e9a868', jour: '#94501f', contraste: '#f0a35c' },
   vie: '<path d="M9 2.6a3 3 0 0 1 6 0V4h-1.6V2.7a1.4 1.4 0 0 0-2.8 0V4H9z"/><path d="M7 5h10l-1.5 2.4h-7z"/><path fill-rule="evenodd" d="M8.5 8h7v10h-7zM12 10c1.4 1.6 1.7 2.9 1.2 3.9a1.4 1.4 0 0 1-2.4 0c-.5-1-.2-2.3 1.2-3.9z"/><path d="M7 18.6h10L16 21H8z"/>',

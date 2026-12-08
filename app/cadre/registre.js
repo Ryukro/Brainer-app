@@ -4,8 +4,8 @@
 export const CATEGORIES = [
   { id: 'mem', nom: 'Mémoire', mesure: 'Retenir, restituer, mettre à jour' },
   { id: 'att', nom: 'Attention', mesure: 'Sélectionner, rester concentré' },
-  { id: 'ctl', nom: 'Contrôle', mesure: 'Freiner un réflexe, changer de règle' },
-  { id: 'rai', nom: 'Raisonnement', mesure: 'Déduire, planifier' },
+  { id: 'ctl', nom: 'Flexibilité', mesure: 'Freiner un réflexe, changer de règle' },
+  { id: 'rai', nom: 'Logique', mesure: 'Déduire, planifier' },
   { id: 'vis', nom: 'Visuo-spatial', mesure: 'Formes, rotation, trajectoires' },
   { id: 'num', nom: 'Numérique', mesure: 'Calcul et estimation' }
 ];
@@ -14,6 +14,7 @@ const SOURCES = [
   '../../jeux/aiguillages/jeu.js',
   '../../jeux/averse/jeu.js',
   '../../jeux/constellation/jeu.js',
+  '../../jeux/decodeur/jeu.js',
   '../../jeux/dedale/jeu.js',
   '../../jeux/grelons/jeu.js',
   '../../jeux/meli-melo/jeu.js',

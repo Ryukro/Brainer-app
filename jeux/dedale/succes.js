@@ -7,20 +7,22 @@ const CLE_SUCCES = 'brainer.dedale.succes';
 // ---------- Succès ----------
 export const SURVIE = { eau: 'Nage en apnée', sable: 'Traversée du désert', pieux: 'Pas une égratignure', scarabees: 'Le festin attendra', brume: 'Un dernier souffle', feu: 'Dur à cuire' };
 export const TREPAS = { eau: 'Englouti', sable: 'Enseveli vivant', pieux: 'Empalé', scarabees: 'Dévoré', brume: 'Étouffé', feu: 'Réduit en cendres' };
-const NOMS_MORT = { eau: 'l’eau', sable: 'le sable', pieux: 'les pieux', scarabees: 'les scarabées', brume: 'la brume', feu: 'le feu' };
+// descriptions des succès de survie et de mort (« Survivre à la noyade », « Mort par noyade »)
+const SURVIVRE = { eau: 'à la noyade', sable: 'à l’ensevelissement', pieux: 'à l’empalement', scarabees: 'à la dévoration', brume: 'à l’asphyxie', feu: 'aux flammes' };
+const MOURIR = { eau: 'par noyade', sable: 'par ensevelissement', pieux: 'par empalement', scarabees: 'par dévoration', brume: 'par asphyxie', feu: 'dans les flammes' };
 // un totem par niveau parfait (mode Niveaux), puis des totems spéciaux aux paliers d'Évasion après le niveau 10
 const MATIERES = C.MATIERES;
 export const NOM_MATIERE = { bois: 'bois', argile: 'argile', pierre: 'pierre', bronze: 'bronze', fer: 'fer', argent: 'argent', jade: 'jade', or: 'or', lapis: 'lapis-lazuli', obsidienne: 'obsidienne', cristal: 'cristal', ambre: 'ambre', os: 'os', meteorite: 'météorite', soleil: 'soleil' };
 const SPECIAUX = C.RELIQUES;
 export const deMat = m => (/^[aeiouéèêho]/.test(NOM_MATIERE[m]) ? 'd’' : 'de ') + NOM_MATIERE[m];
 export const SUCCES = [
-  ...MATIERES.map((x, i) => ({ id: 'totem-niv-' + (i + 1), nom: `Totem ${deMat(x)}`, cond: `Niveau ${i + 1} parfait : les 3 salles, aucune chute, 2 butées au plus`, groupe: 'Totems de niveau', mini: { totem: x, forme: i } })),
+  ...MATIERES.map((x, i) => ({ id: 'totem-niv-' + (i + 1), nom: `Totem ${deMat(x)}`, cond: `Niveau ${i + 1} parfait`, groupe: 'Totems de niveau', mini: { totem: x, forme: i } })),
   ...SPECIAUX.map(([L, x, nom], i) => ({ id: 'totem-evasion-' + L, nom, cond: `Atteindre le niveau ${L} en Évasion`, groupe: 'Reliques d’Évasion', mini: { totem: x, forme: i, special: true } })),
-  ...C.MORTS.map(M => ({ id: 'survie-' + M.id, nom: SURVIE[M.id], cond: `Sortir de la salle pendant que ${NOMS_MORT[M.id]} avance`, groupe: 'Survie', mini: { mort: M.id, survie: true } })),
-  { id: 'extreme', nom: 'Survivant de l’extrême', cond: 'Survivre aux six morts', groupe: 'Survie', mini: { toutes: true, survie: true } },
-  ...C.MORTS.map(M => ({ id: 'mort-' + M.id, nom: TREPAS[M.id], cond: `Se faire prendre par ${NOMS_MORT[M.id]}`, groupe: 'Morts', mini: { mort: M.id } })),
-  { id: 'impitoyable', nom: 'Tombeau impitoyable', cond: 'Connaître les six morts', groupe: 'Morts', mini: { toutes: true } },
-  { id: 'maitre', nom: 'Maître du tombeau', cond: 'Les six survies, les six morts, les dix totems de niveau et au moins deux reliques d’Évasion', groupe: 'Couronnement', mini: { couronne: 'maitre' } },
+  ...C.MORTS.map(M => ({ id: 'survie-' + M.id, nom: SURVIE[M.id], cond: `Survivre ${SURVIVRE[M.id]}`, groupe: 'Survie', mini: { mort: M.id, survie: true } })),
+  { id: 'extreme', nom: 'Survivant de l’extrême', cond: 'Survivre à tous les dangers', groupe: 'Survie', mini: { toutes: true, survie: true } },
+  ...C.MORTS.map(M => ({ id: 'mort-' + M.id, nom: TREPAS[M.id], cond: `Mort ${MOURIR[M.id]}`, groupe: 'Morts', mini: { mort: M.id } })),
+  { id: 'impitoyable', nom: 'Tombeau impitoyable', cond: 'Être une victime… encore', groupe: 'Morts', mini: { toutes: true } },
+  { id: 'maitre', nom: 'Maître du tombeau', cond: 'Entre vie et trépas, j’aurais tout vécu', groupe: 'Couronnement', mini: { couronne: 'maitre' } },
 ];
 let acquis = new Set(); try { acquis = new Set(JSON.parse(localStorage.getItem(CLE_SUCCES) || '[]')) } catch (er) {}
 const ecouteurs = [];
@@ -877,6 +879,12 @@ function fondLieu(c, l, t) {
 function poutre(c, x, y, a, L) { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#4a2a14'; c.fillRect(-L / 2, -7, L, 14); c.fillStyle = '#6a4020'; c.fillRect(-L / 2, -7, L, 4); c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,140,40,.8)'; for (let k = 0; k < 4; k++) { const px = -L / 2 + hash(k * 3 + L) * L; c.beginPath(); c.moveTo(px - 5, -6); c.quadraticCurveTo(px, -24, px + 5, -6); c.fill() } c.globalCompositeOperation = 'source-over'; c.restore() }
 function silhouette(c, x, y, s, pose) { c.save(); c.filter = 'brightness(0)'; explorateur(c, x, y, s, pose); c.restore() }
 
+function cache(cv) {   // carte d'un succès pas encore obtenu : un point d'interrogation, rien du dessin
+  const c = cv.getContext('2d'), s = cv.width;
+  c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(0, 0, s, s);
+  c.fillStyle = 'rgba(255,255,255,.35)'; c.font = `700 ${Math.round(s * 0.4)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', s / 2, s / 2 + s * 0.02);
+}
+
 // ---------- Écran du catalogue ----------
 export function afficher(conteneur) {
   conteneur.innerHTML = '';
@@ -886,7 +894,7 @@ export function afficher(conteneur) {
 .ddl-cat .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .ddl-cat .carte{background:rgba(255,255,255,.05);border-radius:12px;padding:8px;text-align:center}
 .ddl-cat canvas{width:100%;aspect-ratio:1;border-radius:8px;display:block}
-.ddl-cat .carte.non canvas{filter:grayscale(1) brightness(.35)}
+.ddl-cat .carte.non canvas{background:rgba(0,0,0,.35)}
 .ddl-cat .nom{font-weight:600;margin-top:6px}.ddl-cat .cond{font-size:12px;opacity:.7;margin-top:2px}`;
   conteneur.append(st);
   const div = document.createElement('div'); div.className = 'ddl-cat'; conteneur.append(div);
@@ -902,8 +910,9 @@ export function afficher(conteneur) {
       carte.className = 'carte' + (ok ? '' : ' non');
       const cv = document.createElement('canvas'); cv.width = cv.height = MW;
       const nom = document.createElement('div'); nom.className = 'nom'; nom.textContent = ok ? x.nom : '???';
-      const cond = document.createElement('div'); cond.className = 'cond'; cond.textContent = x.cond;
-      carte.append(cv, nom, cond); gr.append(carte); aDessiner.push([cv, x]);
+      const cond = document.createElement('div'); cond.className = 'cond'; cond.textContent = ok ? x.cond : 'Succès caché';
+      carte.append(cv, nom, cond); gr.append(carte);
+      if (ok) aDessiner.push([cv, x]); else cache(cv);   // avant d'être obtenu : ni nom, ni condition, ni miniature
     }
   }
   // dessin progressif, pour ne pas bloquer l'écran

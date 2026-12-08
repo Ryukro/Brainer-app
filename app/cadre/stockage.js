@@ -7,6 +7,8 @@
 //   brainer.amis                  stats importées des amis, par identifiant
 //   brainer.envois                envoi des parties de test : automatique ou non, date du dernier envoi, dernière partie envoyée par jeu
 
+import { PUBLIEE } from './version.js';
+
 const lire = (cle, defaut) => {
   try { const v = localStorage.getItem(cle); return v ? JSON.parse(v) : defaut } catch (e) { return defaut }
 };
@@ -15,7 +17,8 @@ const ecrire = (cle, valeur) => {
 };
 
 const REGLAGES = { son: true, vibrations: true, apparence: 'nuit', daltonisme: false, dev: false };
-export const reglages = () => ({ ...REGLAGES, ...lire('brainer.reglages', {}) });
+// Sur la vitrine, le mode développeur n'existe pas, même s'il avait été activé ailleurs (REGLES.md §6).
+export const reglages = () => { const r = { ...REGLAGES, ...lire('brainer.reglages', {}) }; if (PUBLIEE) r.dev = false; return r };
 export const changerReglage = (cle, valeur) => { const r = reglages(); r[cle] = valeur; ecrire('brainer.reglages', r); return r };
 
 // Profil : l'identifiant suit les stats partagées, le pseudo n'est qu'un nom affiché.
@@ -38,6 +41,15 @@ export function changerPseudo(t) {
   const p = profil(), n = nettoyerPseudo(t);
   if (n) { p.pseudo = n; ecrire('brainer.profil', p) }
   return p;
+}
+
+// Favoris de l'onglet Jeux (identifiants, dans l'ordre d'ajout) : appui long sur une tuile pour ajouter ou retirer.
+export const favoris = () => { const f = lire('brainer.favoris', []); return Array.isArray(f) ? f : [] };
+export function basculerFavori(id) {
+  const f = favoris(), i = f.indexOf(id);
+  if (i >= 0) f.splice(i, 1); else f.push(id);
+  ecrire('brainer.favoris', f);
+  return i < 0;   // true : ajouté
 }
 
 export const amis = () => lire('brainer.amis', {});

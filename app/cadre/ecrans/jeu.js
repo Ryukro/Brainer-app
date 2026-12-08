@@ -5,6 +5,8 @@ import { icone } from '../icones.js';
 import { stats as statsDe, record, reglages, changerReglage, journal } from '../stockage.js';
 import { maximum } from '../score.js';
 import { nombre, toast, copier, appuiLong, lancerDecor } from '../ui.js';
+import { oublierOrigine } from './stats.js';
+import { PUBLIEE } from '../version.js';
 
 const categorie = jeu => CATEGORIES.find(c => c.id === jeu.categorie);
 const voile = leger => `<div class="voile${leger ? ' leger' : ''}"></div>`;
@@ -19,6 +21,7 @@ function jouer(ctx) {
 
 export function accueil(ctx) {
   const { app, jeu } = ctx;
+  oublierOrigine();   // la page Stats ouverte d'ici revient à l'accueil du jeu
   const c = categorie(jeu);
   const dev = reglages().dev;
   app.innerHTML = `${voile(true)}<section class="ecran">
@@ -33,7 +36,7 @@ export function accueil(ctx) {
       ${Object.entries(jeu.ecrans || {}).map(([k, e]) => `<button class="btn" data-a="${k}">${e.nom}</button>`).join('')}
       ${dev ? '<p class="mention">Mode développeur actif</p>' : ''}
     </div></section>`;
-  appuiLong(app.querySelector('.titre-jeu'), () => {
+  if (!PUBLIEE) appuiLong(app.querySelector('.titre-jeu'), () => {   // mode développeur : appui long de 2 s sur le titre, sauf sur la vitrine
     const v = !reglages().dev; changerReglage('dev', v);
     toast(v ? 'Mode développeur activé' : 'Mode développeur désactivé'); ctx.rafraichir();
   });
@@ -114,67 +117,8 @@ export function tutoriel(ctx) {
   return () => arret();
 }
 
-export function stats(ctx) {
-  const { app, jeu } = ctx;
-  const s = statsDe(jeu.id);
-  const r = s.records;
-  const dev = reglages().dev;
-  const lignesNiv = jeu.modes.niveaux ? Array.from({ length: 10 }, (_, i) => {
-    const x = r[`niveaux-${i + 1}`];
-    return `<tr><td>${i + 1}</td><td>${x ? x.parties : 0}</td><td>${x ? nombre(x.score) : '—'} <small>/ ${nombre(1000 * (i + 1))}</small></td><td>${x ? x.serie : '—'}</td></tr>`;
-  }).join('') : '';
-  const autres = modesDu(jeu).filter(m => m !== 'niveaux');
-  const lignesModes = autres.map(m => {
-    const x = r[m], max = maximum(jeu, m);
-    return `<tr><td>${nomDuMode(jeu, m)} <small>${jeu.modes[m].nom ? NOM_COMMUN[m] : ''}</small></td><td>${x ? x.parties : 0}</td>
-      <td>${x ? nombre(x.score) : '—'}${max ? ` <small>/ ${nombre(max)}</small>` : ''}</td><td>${m === 'survie' ? (x?.niveau ? `niv. ${x.niveau}` : '—') : (x ? x.serie : '—')}</td></tr>`;
-  }).join('');
-  // Filtres de la courbe : niveaux joués, puis les autres modes joués.
-  const filtres = [
-    ...Array.from({ length: 10 }, (_, i) => r[`niveaux-${i + 1}`] ? { cle: `niveaux-${i + 1}`, nom: `Niveau ${i + 1}` } : null).filter(Boolean),
-    ...autres.filter(m => r[m]).map(m => ({ cle: m, nom: nomDuMode(jeu, m) }))
-  ];
-  let actif = filtres[0]?.cle;
-  app.innerHTML = `${voile()}<section class="ecran"><div class="carte milieu" style="padding:18px 16px;max-height:100%;display:flex;flex-direction:column">
-    <h2>Stats</h2><p class="aide">${jeu.nom}</p><div class="defile" style="margin:0 -16px;padding:0 16px">
-    ${lignesNiv ? `<div class="rubrique">Niveaux</div><table><tr><th>Niv.</th><th>Parties</th><th>Record / max</th><th>Série</th></tr>${lignesNiv}</table>` : ''}
-    ${lignesModes ? `<div class="rubrique">Modes</div><table><tr><th>Mode</th><th>Parties</th><th>Record</th><th>${autres.includes('survie') ? 'Niveau' : 'Série'}</th></tr>${lignesModes}</table>` : ''}
-    <div class="rubrique">Progression</div>
-    ${filtres.length ? `<div class="puces">${filtres.map(f => `<button data-f="${f.cle}">${f.nom}</button>`).join('')}</div><svg class="courbe" viewBox="0 0 300 96" preserveAspectRatio="none" aria-label="Courbe de progression"></svg>` : '<p class="vide">Joue une partie pour voir ta courbe.</p>'}
-    <p class="mention">Stats enregistrées sur cet appareil, dans ce navigateur.</p>
-    ${dev ? `<div class="rubrique">Mode développeur</div><button class="btn" data-a="copier">Copier mes données</button><a class="btn" data-a="envoyer" href="#">Envoyer en test</a>` : ''}
-    </div><button class="btn discret" data-a="retour">Retour</button></div></section>`;
-  const courbe = () => {
-    const svg = app.querySelector('.courbe'); if (!svg) return;
-    app.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === actif));
-    const pts = s.parties.filter(p => (p.mode === 'niveaux' ? `niveaux-${p.niveau}` : p.mode) === actif)
-      .map(p => (p.max ? p.score / p.max : p.score));
-    const haut = Math.max(...pts, actif.startsWith('niveaux') || actif === 'chrono' ? 1 : 1e-9);
-    const xy = pts.map((v, i) => `${pts.length > 1 ? (i / (pts.length - 1)) * 292 + 4 : 150},${90 - (v / haut) * 82}`);
-    svg.innerHTML = `<polyline points="${xy.join(' ')}" fill="none" stroke="var(--jeu)" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
-      + xy.map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="3" fill="var(--jeu)"/>`).join('');
-  };
-  courbe();
-  // « Envoyer en test » : formulaire d'issue prérempli (REGLES.md §6), adresse limitée à ≈ 6 000 caractères.
-  const lien = app.querySelector('[data-a="envoyer"]');
-  if (lien) {
-    const j = journal(jeu.id);
-    let n = j.length, url = '';
-    do {
-      const donnees = JSON.stringify(j.slice(j.length - n));
-      url = `https://github.com/Ryukro/Brainer/issues/new?template=2-retour-de-test.yml&jeu=${encodeURIComponent(`${jeu.nom} ${jeu.version}`)}`
-        + `&appareil=${encodeURIComponent(navigator.userAgent.slice(0, 120))}&donnees=${encodeURIComponent((n < j.length ? `(${n} parties les plus récentes sur ${j.length}) ` : '') + donnees)}`;
-    } while (url.length > 6000 && --n > 0);
-    lien.href = url; lien.target = '_blank'; lien.rel = 'noopener';
-  }
-  app.querySelector('.carte').addEventListener('click', async e => {
-    const f = e.target.closest('[data-f]')?.dataset.f;
-    if (f) { actif = f; courbe(); return }
-    const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'retour') ctx.aller(`#jeu/${jeu.id}`);
-    if (a === 'copier') toast(await copier(JSON.stringify({ jeu: jeu.id, version: jeu.version, journal: journal(jeu.id), stats: s })) ? 'Données copiées' : 'Copie impossible');
-  });
-}
+// Stats : la page Stats du jeu (résumé, puis le détail de chaque mode), la même depuis l'accueil ou l'onglet Stats du hub.
+export { statsJeu as stats } from './stats.js';
 
 // Écran propre à un jeu (jeu.ecrans, écart justifié dans sa fiche) : cadre commun, contenu dessiné par le jeu.
 export function ecranDuJeu(ctx, cle) {

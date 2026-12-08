@@ -110,7 +110,7 @@ export function portes(cx, V, o, r) {
   const { s, G } = V, h = G.w * 0.75 * r;
   s.portes.forEach((d, k) => {
     const P = G.portes[k], hor = d.s % 2 === 0, len = G.c - G.w, x0 = hor ? P.gx - len / 2 : P.gx - G.w / 2, y0 = hor ? P.gy - G.w / 2 : P.gy - len / 2;
-    cx.fillStyle = '#d9b583'; cx.fillRect(x0, y0, hor ? len : G.w, hor ? G.w : len);
+    if (d.fermee) { cx.fillStyle = '#d9b583'; cx.fillRect(x0, y0, hor ? len : G.w, hor ? G.w : len) }   // seuil seulement sous une grille : une porte ouverte laisse voir le sol
     if (d.fermee) grille(cx, P.gx, P.gy, len, G.w * 1.6, hor, V.portesOuv[k], r > 0 ? 1 : 0);
     const demi = d.fermee ? 0 : len / 2 * (1 - o);
     if (demi > 0.5) for (const c of [0, 1]) {

@@ -1,12 +1,13 @@
 // Onglets du hub : Jeux, Stats, Réglages (REGLES.md §7, maquette, planche Hub).
 import { CATEGORIES, modesDu, nomDuMode } from '../registre.js';
 import { icone } from '../icones.js';
-import { stats as statsDe, reglages as lireReglages, changerReglage, toutesLesDonnees, effacerTout, profil, changerPseudo, amis, ajouterAmi, retirerAmi, envois, envoiAutomatique } from '../stockage.js';
+import { stats as statsDe, reglages as lireReglages, changerReglage, toutesLesDonnees, effacerTout, profil, changerPseudo, amis, ajouterAmi, envois, envoiAutomatique, favoris, basculerFavori } from '../stockage.js';
 import { aEnvoyer, envoyer } from '../envoi.js';
-import { VITRINE, codeStats, lienStats, lireCode, mesParties, resumeJeu } from '../partage.js';
+import { VITRINE, codeStats, lienStats, lireCode, mesParties } from '../partage.js';
 import { svgQR } from '../qr.js';
 import { nombre, lancerDecor, toast, confirmer, copier } from '../ui.js';
 import { VERSION_HUB } from '../version.js';
+import { hub as hubStats } from './stats.js';
 import { rechercherMaj, versionPubliee } from '../maj.js';
 
 const APPARENCES = [['nuit', 'Nuit'], ['jour', 'Jour'], ['contraste', 'Contraste']];
@@ -24,55 +25,48 @@ function resume(jeu) {
   return meilleurs.length ? `Record ${nombre(Math.max(...meilleurs))}` : 'Jamais joué';
 }
 
-export function jeux({ app, jeux }) {
+const ETOILE = '<svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
+const APPUI_FAVORI = 500;   // ms : appui long sur une tuile pour l'ajouter aux favoris ou l'en retirer
+
+export function jeux({ app, jeux, rafraichir }) {
+  const fav = favoris().filter(id => jeux.some(j => j.id === id));
+  const tuile = j => `<a class="tuile" href="#jeu/${j.id}" data-fav="${j.id}" style="--jeu:${couleur(j)}"><div class="vignette"><canvas data-jeu="${j.id}" aria-hidden="true"></canvas>${fav.includes(j.id) ? `<em class="fav" aria-label="Favori">${ETOILE}</em>` : ''}</div><b>${j.nom}</b><small>${resume(j)}</small></a>`;
   const pastille = jeux.length ? `background:conic-gradient(${jeux.map((j, i) => `${couleur(j)} 0 ${((i + 1) * 360) / jeux.length}deg`).join(',')})` : 'background:var(--muted)';
   app.innerHTML = `<section class="ecran hub">
     <div class="hub-tete"><h1 class="marque">Brainer<span style="${pastille}"></span></h1></div>
-    <div class="defile">${CATEGORIES.map(c => {
+    <div class="defile"><section class="categorie favoris"><h3>${ETOILE}Favoris</h3><p>Appui long sur un jeu pour l’ajouter ou le retirer</p>
+      ${fav.length ? `<div class="tuiles">${fav.map(id => tuile(jeux.find(j => j.id === id))).join('')}</div>` : '<div class="favide">Aucun favori pour l’instant. Garde le doigt appuyé sur un jeu pour l’épingler ici.</div>'}</section>
+    ${CATEGORIES.map(c => {
       const ici = jeux.filter(j => j.categorie === c.id);
       return `<section class="categorie"><h3>${icone(c.id)}${c.nom}</h3><p>${c.mesure}</p><div class="tuiles">
-        ${ici.map(j => `<a class="tuile" href="#jeu/${j.id}" style="--jeu:${couleur(j)}"><div class="vignette"><canvas data-jeu="${j.id}" aria-hidden="true"></canvas></div><b>${j.nom}</b><small>${resume(j)}</small></a>`).join('')}
+        ${ici.map(tuile).join('')}
         ${'<div class="tuile bientot">Bientôt</div>'.repeat(Math.max(0, 3 - ici.length))}</div></section>`;
     }).join('')}<div style="height:16px"></div></div>
     ${onglets('jeux')}</section>`;
   const arrets = [...app.querySelectorAll('canvas[data-jeu]')].map(c => lancerDecor(jeux.find(j => j.id === c.dataset.jeu), c));
-  return () => arrets.forEach(a => a());
-}
-
-// Comparaison avec un ami : par jeu, Niveaux (plus haut niveau), Chrono et Survie.
-function comparer(jeux, a) {
-  const fmt = (x, k) => (!x || !x[k] ? '—' : k === 0 ? `niv. ${x[0]}` : nombre(x[k]));
-  const lignes = jeux.map(g => {
-    const moi = resumeJeu(g.id), lui = a.j[g.id];
-    const parts = [['niveaux', 0], ['chrono', 2], ['survie', 3]].filter(([m, k]) => g.modes[m] && (moi[k] || lui?.[k]))
-      .map(([m, k]) => `${nomDuMode(g, m)} : toi ${fmt(moi, k)} · ${echap(a.p)} ${fmt(lui, k)}`);
-    return parts.length ? `<div style="--jeu:${couleur(g)}"><span class="ligne-jeu"><i></i><span>${g.nom}<small>${parts.join('<br>')}</small></span></span></div>` : '';
-  }).join('');
-  return `<div class="liste"><div><span><b>${echap(a.p)}</b><small>${a.i}${a.d ? ` · stats du ${new Date(a.d).toLocaleDateString('fr-FR')}` : ''}</small></span>
-    <button class="lien-discret" data-retirer="${a.i}">Retirer</button></div>${lignes || '<p class="vide">Aucun jeu en commun.</p>'}</div>`;
-}
-
-export function stats({ app, jeux, rafraichir }) {
-  depuis = 'stats';
-  const lignes = jeux.map(j => {
-    const s = statsDe(j.id);
-    const recs = modesDu(j).map(m => {
-      const vals = Object.entries(s.records).filter(([k]) => k === m || k.startsWith(m + '-')).map(([, r]) => r.score);
-      return vals.length ? `${nomDuMode(j, m)} ${nombre(Math.max(...vals))}` : null;
-    }).filter(Boolean);
-    return `<a class="ligne-jeu" href="#jeu/${j.id}/stats" style="--jeu:${couleur(j)};color:inherit;text-decoration:none"><span class="ligne-jeu"><i></i><span>${j.nom}<small>${recs.join(' · ') || 'Aucune partie'}</small></span></span><span class="discret-txt">${s.parties.length} partie${s.parties.length > 1 ? 's' : ''}</span></a>`;
-  }).join('');
-  app.innerHTML = `<section class="ecran hub"><h1 class="titre-onglet">Stats</h1><div class="defile">
-    <div class="carte" style="margin-bottom:12px"><p class="aide">${echap(profil().pseudo)} · Score global</p><p class="accroche" style="margin:6px 0 0">Il réunira tes jeux par catégorie quand sa formule sera fixée (REGLES.md §11).</p></div>
-    <div class="liste">${lignes || '<p class="vide">Aucun jeu branché.</p>'}</div>
-    <a class="btn" href="#partage/stats" style="margin:0 0 12px">Partager mes stats</a>
-    ${Object.values(amis()).map(a => `<div class="rubrique">Comparer</div>${comparer(jeux, a)}`).join('')}
-    <p class="mention">Stats enregistrées sur cet appareil, dans ce navigateur.</p></div>
-    ${onglets('stats')}</section>`;
-  app.querySelector('.defile').addEventListener('click', async e => {
-    const id = e.target.closest('[data-retirer]')?.dataset.retirer;
-    if (id && await confirmer({ titre: 'Retirer cet ami ?', texte: 'Ses stats importées seront effacées de cet appareil.', oui: 'Retirer' })) { retirerAmi(id); rafraichir() }
+  // Appui long (0,5 s) sur une tuile : favori ajouté ou retiré ; l'appui court ouvre toujours le jeu.
+  const defile = app.querySelector('.defile');
+  let minuteur = 0, fait = false, depart = null;
+  defile.addEventListener('pointerdown', e => {
+    const t = e.target.closest('[data-fav]'); if (!t) return;
+    fait = false; depart = [e.clientX, e.clientY]; clearTimeout(minuteur);
+    minuteur = setTimeout(() => {
+      fait = true; const j = jeux.find(x => x.id === t.dataset.fav), ajoute = basculerFavori(j.id);
+      if (lireReglages().vibrations) try { navigator.vibrate?.(20) } catch (er) {}
+      rafraichir(); toast(`${j.nom} ${ajoute ? 'ajouté aux' : 'retiré des'} favoris`);
+    }, APPUI_FAVORI);
   });
+  defile.addEventListener('pointermove', e => { if (depart && Math.hypot(e.clientX - depart[0], e.clientY - depart[1]) > 10) clearTimeout(minuteur) });   // défilement : pas d'appui long
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => defile.addEventListener(n, () => { clearTimeout(minuteur); depart = null }));
+  defile.addEventListener('click', e => { if (fait) { e.preventDefault(); fait = false } }, true);
+  defile.addEventListener('contextmenu', e => { if (e.target.closest('[data-fav]')) e.preventDefault() });
+  return () => { clearTimeout(minuteur); arrets.forEach(a => a()) };
+}
+
+// Onglet Stats : vues Catégories et Jeux, puis catégorie et pages Stats des jeux (ecrans/stats.js).
+export function stats(ctx) {
+  depuis = 'stats';
+  return hubStats(ctx);
 }
 export function reglages({ app, jeux, rafraichir, appliquerApparence }) {
   depuis = 'reglages';

@@ -1,7 +1,8 @@
 // Point d'entrée du hub : charge les jeux, applique l'apparence, aiguille les écrans selon l'adresse.
-//   #jeux  #stats  #reglages                         onglets du hub
+//   #jeux  #stats[/jeux|cat/<k>]  #reglages          onglets du hub (Stats : vues Catégories, Jeux, une catégorie)
 //   #partage/vitrine|stats|parties  #ami/<code>      partage, import des stats d'un ami
 //   #jeu/<id>  #jeu/<id>/modes|niveaux|tutoriel|stats  écrans communs d'un jeu (REGLES.md §2)
+//   #jeu/<id>/stats/niveaux|chrono|survie             détail d'un mode dans la page Stats du jeu
 // La partie n'a pas d'adresse : elle se lance depuis les modes ou la grille des niveaux.
 import { chargerJeux } from './registre.js';
 import { reglages, importerSiBesoin } from './stockage.js';
@@ -47,6 +48,7 @@ function afficher() {
     const propre = !ecransJeu[sous] && jeu?.ecrans?.[sous];   // écran propre au jeu (ex. Atlas de Constellation)
     if (!jeu || sous === 'ecranDuJeu' || !(ecransJeu[sous] || propre)) return aller('#jeux');
     ctx.jeu = jeu;
+    ctx.detail = location.hash.slice(1).split('/').slice(3).join('/');   // ex. #jeu/<id>/stats/niveaux
     ctx.jouer = (mode, niveau) => {
       try { etat.nettoyer() } catch (e) {}
       poserDecor(null);

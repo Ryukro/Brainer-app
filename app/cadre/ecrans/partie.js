@@ -7,12 +7,13 @@
 //   signaler('evenement', { … })                 noté au journal (calibrage)
 //   signaler('bonus', { points })               points sans réussite (ex. palier sans raté)
 //   signaler('etat', { score, serie })          le jeu tient son propre score : tout signal peut porter score et serie, qui font foi
-//   signaler('temps', { restant, total })       le jeu tient son propre temps (ms) : le minuteur du cadre s'efface
+//   signaler('temps', { restant, total })       le jeu tient son propre temps (ms) : le minuteur du cadre s'efface ; en Survie, la barre sous le bandeau apparaît
 //   signaler('fin', { stats: [{ nom, valeur }, { nom, valeur }], journal? })   le jeu a fini (après terminer())
 import { modesDu, nomDuMode, NOM_COMMUN } from '../registre.js';
 import { vies as dessinVies } from '../icones.js';
 import { enregistrer, ajouterAuJournal, reglages } from '../stockage.js';
 import { valeur, maximum, precision, montee, facteurSurvie, valeurNiveauSurvie } from '../score.js';
+const NIVEAU_MAX = 20;   // Survie : jamais au-delà du niveau 20 (REGLES.md §3)
 import { nombre, pourcent, dimensionner } from '../ui.js';
 
 const DUREE = 120000;   // Niveaux et Chrono : 2 minutes de jeu
@@ -36,7 +37,7 @@ export function lancerPartie(ctx, mode, niveau) {
       ${survie ? `<div><small>${etape}</small><b data-v="niveau">${niveau}</b></div><div><small>Vies</small><span class="vies" data-v="vies"></span></div>`
                : `<div><small>Temps</small><b data-v="temps">${minutes(DUREE)}</b></div>`}
       <button class="pause" aria-label="Pause"></button>
-      ${survie ? '' : '<div class="temps"><i style="width:100%"></i></div>'}
+      <div class="temps${survie ? ' survie' : ''}"${survie ? ' hidden' : ''}><i style="width:100%"></i></div>
     </header>
     <div class="zone"><canvas aria-label="Zone de jeu"></canvas></div>
   </section>`;
@@ -48,7 +49,8 @@ export function lancerPartie(ctx, mode, niveau) {
   const majBandeau = () => {
     el('score').textContent = nombre(st.score);
     el('serie').textContent = st.serie;
-    if (survie) { el('vies').innerHTML = dessinVies(jeu, st.vies, VIES); el('vies').setAttribute('aria-label', `${st.vies} vies sur ${VIES}`); el('niveau').textContent = st.atteint }
+    if (survie) { el('vies').innerHTML = dessinVies(jeu, st.vies, VIES); el('vies').setAttribute('aria-label', `${st.vies} vies sur ${VIES}`); el('niveau').textContent = st.atteint;
+      if (st.tempsJeu) { barre.parentElement.hidden = false; barre.style.width = `${(st.restant / st.total) * 100}%` } }   // Survie : barre seulement si le jeu tient un temps
     else { el('temps').textContent = minutes(st.restant); barre.style.width = `${(st.restant / st.total) * 100}%` }
   };
 
@@ -59,7 +61,8 @@ export function lancerPartie(ctx, mode, niveau) {
     if (st.finie) return;
     noter(type, d);
     if (type === 'temps' || type === 'etat') { if (st.evts.length) st.evts.pop() }
-    if (type === 'reussite') {
+    if (type === 'reussite' && st.victoire) { /* niveau 20 franchi : la partie est gagnée, plus rien ne compte */ }
+    else if (type === 'reussite') {
       const L = d.niveau ?? st.atteint;
       st.score += (d.points ?? valeur(jeu, L)) * f(L);
       st.serie++; st.meilleure = Math.max(st.meilleure, st.serie); st.reussites++;
@@ -73,9 +76,11 @@ export function lancerPartie(ctx, mode, niveau) {
       st.score += (d.points || 0) * f(st.atteint);
     } else if (type === 'temps') {
       st.tempsJeu = true; st.restant = d.restant; if (d.total) st.total = d.total;
-    } else if (type === 'niveau') {
-      if (echelle) for (let L = st.atteint + 1; L < d.niveau; L++) st.score += valeurNiveauSurvie(L);   // niveau sauté : crédité de 1 000
-      st.atteint = Math.max(st.atteint, d.niveau);
+    } else if (type === 'niveau' && !st.victoire) {
+      const L = Math.min(d.niveau, NIVEAU_MAX + 1);
+      if (echelle) for (let n = st.atteint + 1; n < L; n++) st.score += valeurNiveauSurvie(n);   // niveau sauté : crédité de 1 000
+      st.atteint = Math.max(st.atteint, Math.min(L, NIVEAU_MAX));
+      if (survie && d.niveau > NIVEAU_MAX) { st.victoire = true; terminer() }   // Survie bornée : le niveau 20 franchi est une victoire (REGLES.md §3)
     }
     if (typeof d.score === 'number' && !echelle) st.score = d.score;
     if (typeof d.serie === 'number') { st.serie = d.serie; st.meilleure = Math.max(st.meilleure, d.serie) }
@@ -120,11 +125,12 @@ export function lancerPartie(ctx, mode, niveau) {
     const p = document.createElement('div');
     p.className = 'recouvre'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Pause');
     p.innerHTML = `<div class="carte milieu"><h2>Pause</h2><p class="aide">${jeu.nom}</p>
-      <button class="btn principal" data-a="reprendre">Reprendre</button><button class="btn discret" data-a="abandonner">Abandonner</button>
-      <p class="mention">Une partie abandonnée n’est pas comptée.</p></div>`;
+      <button class="btn principal" data-a="reprendre">Reprendre</button><button class="btn" data-a="recommencer">Recommencer</button><button class="btn discret" data-a="abandonner">Abandonner</button>
+      <p class="mention">Une partie recommencée ou abandonnée n’est pas comptée.</p></div>`;
     p.addEventListener('click', e => {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'reprendre') { p.remove(); st.pause = false; derniere = performance.now(); try { partie.reprendre?.() } catch (er) {} }
+      if (a === 'recommencer') { nettoyer(); ctx.jouer(mode, niveau) }   // même mode, même niveau ; la partie en cours n'est pas comptée
       if (a === 'abandonner') { nettoyer(); ctx.aller(`#jeu/${jeu.id}`) }
     });
     ecran.append(p);
@@ -151,11 +157,11 @@ export function lancerPartie(ctx, mode, niveau) {
     const { nouveauRecord } = enregistrer(jeu.id, p);
     ajouterAuJournal(jeu.id, { ...p, stats: statsJeu, evenements: st.evts, ...(journalJeu ? { jeu: journalJeu } : {}) });
     const sous = mode === 'niveaux' ? `Niveaux · niveau ${niveau}`
-      : `${nomDuMode(jeu, mode)}${jeu.modes[mode].nom ? ` · ${NOM_COMMUN[mode]}` : ''}${survie ? ` · ${etape.toLowerCase()} ${st.atteint} atteint` : ''}`;
+      : `${nomDuMode(jeu, mode)}${jeu.modes[mode].nom ? ` · ${NOM_COMMUN[mode]}` : ''}${survie ? (st.victoire ? ` · ${etape.toLowerCase()} ${NIVEAU_MAX} franchi` : ` · ${etape.toLowerCase()} ${st.atteint} atteint`) : ''}`;
     const chiffres = [[pourcent(prec), 'Précision'], [st.meilleure, 'Meilleure série'], ...statsJeu.slice(0, 2).map(s => [s.valeur, s.nom])];
     const f = document.createElement('div');
     f.className = 'recouvre'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Fin de partie');
-    f.innerHTML = `<div class="carte milieu"><h2>Fin de partie</h2><p class="aide">${sous}</p>
+    f.innerHTML = `<div class="carte milieu"><h2>${st.victoire ? 'Victoire !' : 'Fin de partie'}</h2><p class="aide">${sous}</p>
       <div class="score">${nombre(st.score)}${max ? ` <small>/ ${nombre(max)}</small>` : ''}</div>
       ${nouveauRecord ? '<div class="record"><span>★ Nouveau record</span></div>' : ''}
       <div class="chiffres">${chiffres.map(([v, n]) => `<div><b></b><small></small></div>`).join('')}</div>

@@ -1,7 +1,7 @@
 {
   "name": "Brainer",
   "short_name": "Brainer",
-  "description": "Mini-jeux pour entraîner et mesurer sa mémoire, son attention, son contrôle, son raisonnement, sa vision dans l'espace et son calcul.",
+  "description": "Mini-jeux pour entraîner et mesurer sa mémoire, son attention, sa flexibilité, sa logique, sa vision dans l'espace et son calcul.",
   "lang": "fr",
   "start_url": "./#jeux",
   "scope": "./",
