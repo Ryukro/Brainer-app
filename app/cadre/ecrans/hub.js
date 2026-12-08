@@ -31,9 +31,8 @@ const APPUI_FAVORI = 500;   // ms : appui long sur une tuile pour l'ajouter aux 
 export function jeux({ app, jeux, rafraichir }) {
   const fav = favoris().filter(id => jeux.some(j => j.id === id));
   const tuile = j => `<a class="tuile" href="#jeu/${j.id}" data-fav="${j.id}" style="--jeu:${couleur(j)}"><div class="vignette"><canvas data-jeu="${j.id}" aria-hidden="true"></canvas>${fav.includes(j.id) ? `<em class="fav" aria-label="Favori">${ETOILE}</em>` : ''}</div><b>${j.nom}</b><small>${resume(j)}</small></a>`;
-  const pastille = jeux.length ? `background:conic-gradient(${jeux.map((j, i) => `${couleur(j)} 0 ${((i + 1) * 360) / jeux.length}deg`).join(',')})` : 'background:var(--muted)';
   app.innerHTML = `<section class="ecran hub">
-    <div class="hub-tete"><h1 class="marque">Brainer<span style="${pastille}"></span></h1></div>
+    <div class="hub-tete"><h1 class="marque"><img class="logo" src="icones/logo.svg" alt="" width="40" height="40">Brainer</h1></div>
     <div class="defile"><section class="categorie favoris"><h3>${ETOILE}Favoris</h3><p>Appui long sur un jeu pour l’ajouter ou le retirer</p>
       ${fav.length ? `<div class="tuiles">${fav.map(id => tuile(jeux.find(j => j.id === id))).join('')}</div>` : '<div class="favide">Aucun favori pour l’instant. Garde le doigt appuyé sur un jeu pour l’épingler ici.</div>'}</section>
     ${CATEGORIES.map(c => {

@@ -183,8 +183,8 @@ td small,.discret-txt{color:var(--muted)}
 /* --- Hub --- */
 .hub{padding-bottom:0}
 .hub-tete{display:flex;align-items:center;justify-content:space-between;padding:6px 0 4px}
-.marque{font-size:34px;font-weight:700;letter-spacing:-.01em;margin:0}
-.marque span{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:3px}
+.marque{font-size:34px;font-weight:700;letter-spacing:-.01em;margin:0;display:flex;align-items:center;gap:10px}
+.marque .logo{width:40px;height:40px;flex:none}   /* logo retenu le 08/12/2026 : moitié allumée, réseau de points */
 .categorie{margin-top:14px}
 .categorie h3{margin:0 0 2px;font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px}
 .categorie p{margin:0 0 7px;font-size:13px;color:var(--muted)}
