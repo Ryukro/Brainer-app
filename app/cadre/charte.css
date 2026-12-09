@@ -188,7 +188,8 @@ td small,.discret-txt{color:var(--muted)}
 .categorie{margin-top:14px}
 .categorie h3{margin:0 0 2px;font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px}
 .categorie p{margin:0 0 7px;font-size:13px;color:var(--muted)}
-.tuiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tuiles{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 16px) / 3.25);gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-right:-18px;padding-right:18px;overscroll-behavior-x:contain}
+.tuiles::-webkit-scrollbar{display:none}.tuiles>*{scroll-snap-align:start}   /* chaque rangée défile horizontalement : 3 tuiles et le bord de la suivante (REGLES §7) */
 .tuile{border-radius:var(--r);background:var(--panel);border:1.5px solid color-mix(in srgb,var(--jeu,var(--line)) 55%,var(--line));overflow:hidden;cursor:pointer;text-align:left;padding:0;color:var(--text);text-decoration:none;display:block}
 /* vignette : le décor tourne dans un écran de téléphone virtuel (390 × 844) recadré au centre, il remplit toute la vignette */
 .vignette{position:relative;height:84px;overflow:hidden;background:var(--bg)}
