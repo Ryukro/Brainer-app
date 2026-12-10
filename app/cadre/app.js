@@ -49,12 +49,12 @@ function afficher() {
     if (!jeu || sous === 'ecranDuJeu' || !(ecransJeu[sous] || propre)) return aller('#jeux');
     ctx.jeu = jeu;
     ctx.detail = location.hash.slice(1).split('/').slice(3).join('/');   // ex. #jeu/<id>/stats/niveaux
-    ctx.jouer = (mode, niveau) => {
+    ctx.jouer = (mode, niveau, options) => {
       try { etat.nettoyer() } catch (e) {}
       poserDecor(null);
       etat.enPartie = true;
       reafficher();
-      etat.nettoyer = lancerPartie(ctx, mode, niveau);
+      etat.nettoyer = lancerPartie(ctx, mode, niveau, options);
     };
     app.style.setProperty('--jeu', couleurDe(jeu));
     poserDecor(jeu);

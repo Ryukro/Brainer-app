@@ -2,7 +2,7 @@
 // Spec : jeux/decodeur/fiche.md ; logique pure : coeur.js ; maquette validée : jeux/decodeur/maquette.html.
 import * as C from './coeur.js';
 
-const VERSION = '0.3.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.4.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const PRET = 0.7;          // « Prêt ? » au début, horloge arrêtée (s)
 const LED = 0.08;          // les témoins s'allument un à un (s)
 const SUITE_OK = 1.4;      // code cassé : le code reste révélé avant le suivant (s)
@@ -120,10 +120,10 @@ function decor(canvas) {
 }
 
 // ---------- Partie ----------
-function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
+function partie({ canvas, mode, niveau, entrainement, signaler, daltonisme, vibrations }) {
   const c = canvas.getContext('2d');
   const P = new C.Partie(mode, niveau);
-  const survie = P.survie, formes = !!daltonisme;
+  const survie = P.survie, formes = !!daltonisme, entr = !!entrainement && !survie;   // Entraînement : codes sans fin, sans chrono
   canvas.style.touchAction = 'manipulation';
   const css = n => getComputedStyle(canvas).getPropertyValue(n).trim();
   const coul = () => ({ jeu: css('--jeu') || PHOSPHORE, key: css('--key') || '#1d2e4a', panel: css('--panel') || '#13223b', line: css('--line') || '#2a3f60', text: css('--text') || '#e8f1fb', muted: css('--muted') || '#93a7c2', onacc: css('--onacc') || '#0a1322' });
@@ -167,7 +167,7 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
   mettreEnPage();
 
   const nouveauCode = () => {
-    if (arret || P.fini) return finir();
+    if (arret || (!entr && P.fini)) return finir();
     code = P.nouveauCode(); ligne = Array(code.n).fill(-1); dernier = null; revele = null;
     calculer(); phase = 'jeu'; tc = C.CODE_T;
     codes.push({ t: +horloge.toFixed(1), lvl: code.niveau, n: code.n, k: code.k, dbl: code.dbl, essais: [], res: null });
@@ -182,7 +182,7 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
     tour.res = r.res; tour.e = r.essais;
     revele = { t, ok: r.res === 'casse' }; phase = 'revele'; fin = t + (r.res === 'casse' ? SUITE_OK : SUITE_KO) + code.n * LED;
     if (r.res === 'casse') {
-      effets.push({ t: t + code.n * LED, txt: `+${survie ? Math.round(1000 * C.part(code, r.essais)) : r.points}`, col: OK });
+      effets.push({ t: t + code.n * LED, txt: entr ? `${r.essais} essai${r.essais > 1 ? 's' : ''}${r.essais <= code.par ? ' ✓' : ''}` : `+${survie ? Math.round(1000 * C.part(code, r.essais)) : r.points}`, col: OK });
       signaler('reussite', { niveau: r.niveau, points: r.points, serie: P.serie });
       if (r.niveauMonte) signaler('niveau', { niveau: P.niveau });
       if (vibrations) try { navigator.vibrate?.(30) } catch (e) {}
@@ -227,7 +227,8 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
 
   const avancer = dt => {
     if (phase === 'pret') { if (t >= fin) nouveauCode(); return }
-    if (!survie) {
+    if (entr) horloge += dt;
+    else if (!survie) {
       horloge += dt;
       if (horloge >= C.DUREE) {   // fin du temps : le code en cours n'est pas compté
         horloge = C.DUREE; arret = true;
@@ -247,7 +248,7 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
       const txt = `NIVEAU ${code.niveau} · `, s = Math.ceil(tc), reste = `0:${String(s).padStart(2, '0')}`;
       c.textAlign = 'left'; c.fillText(txt, L.pad, 20); const w = c.measureText(txt).width;
       c.fillStyle = tc <= PROCHE && phase === 'jeu' ? (Math.floor(t * 2) % 2 ? ERR : '#ffb3a8') : TEXTE; c.fillText(reste, L.pad + w, 20); c.fillStyle = TEXTE;
-    } else c.textAlign = 'left', c.fillText(survie ? `NIVEAU ${P.niveau}` : `CODE ${Math.min(C.CODES, P.joues + (phase === 'revele' ? 0 : 1))}/${C.CODES}`, L.pad, 20);
+    } else c.textAlign = 'left', c.fillText(survie ? `NIVEAU ${P.niveau}` : entr ? `ENTRAÎNEMENT · CODE ${P.joues + (phase === 'revele' ? 0 : 1)}` : `CODE ${Math.min(C.CODES, P.joues + (phase === 'revele' ? 0 : 1))}/${C.CODES}`, L.pad, 20);
     if (code) { c.textAlign = 'right'; c.fillText(`ESSAI ${Math.min(code.emax, P.historique.length + (phase === 'jeu' ? 1 : 0))}/${code.emax} · PAR ${code.par}`, L.l - L.pad, 20) }
   };
   const peindreCode = () => {
@@ -318,7 +319,7 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
     const dt = Math.min(0.1, (ms - avant) / 1000); avant = ms;
     if (!enPause && !finie) {
       t += dt; avancer(dt);
-      if (!finie && (!survie || code)) {   // Niveaux : les 2 minutes ; Infiltration : la minute du code (barre épaisse du bandeau)
+      if (!finie && !entr && (!survie || code)) {   // Niveaux : les 2 minutes ; Infiltration : la minute du code (barre épaisse du bandeau)
         const restant = Math.round((survie ? tc : C.DUREE - horloge) * 1000);
         if (Math.abs(restant - dernierTemps) >= 100 || (restant === 0 && dernierTemps !== 0) || restant > dernierTemps) { dernierTemps = restant; signaler('temps', { restant, total: (survie ? C.CODE_T : C.DUREE) * 1000 }) }
       }
@@ -340,6 +341,8 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
     finie = true; cancelAnimationFrame(raf);
     const moy = P.casses ? (P.essaisCasses / P.casses).toFixed(1).replace('.', ',') : '—';
     const stats = [{ nom: 'Codes cassés', valeur: String(P.casses) }, { nom: 'Essais par code', valeur: moy }];
+    if (entr) { const p = C.parametres(niveau); stats.push({ nom: 'Codes perdus', valeur: String(P.perdus) });
+      return signaler('fin', { stats, entete: `Niveau ${niveau} · ${p.n} cases · ${p.k} couleurs · ${p.dbl ? 'doublons possibles' : 'sans doublon'}` }) }
     signaler('fin', { stats, journal: { v: VERSION, variante: formes ? 'formes' : 'couleurs', wh: [Math.round(L.l), Math.round(L.h)], reached: P.niveau, codes: codes.slice(-60) } });
   }
 
@@ -362,7 +365,7 @@ export default {
   id: 'decodeur',
   nom: 'Décodeur',
   categorie: 'rai',
-  version: '0.3.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.4.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Casse le code du coffre ennemi grâce aux témoins.',
   couleur: { nuit: '#72f57e', jour: '#1d7a2a', contraste: '#7dff6e' },
   vie: '<path fill-rule="evenodd" d="M7.5 6.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 0 1 0-11zm0 3.2a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 0 0 0-4.6z"/><path d="M12.6 10.7h9.4v2.6h-1.5v3.4h-2.5v-3.4h-1.2v2.3h-2.5v-2.3h-1.7z"/>',
@@ -372,10 +375,11 @@ export default {
     { titre: 'Les témoins', texte: '● une couleur bien placée, ○ une bonne couleur mal placée. Moins tu fais d’essais, plus le code rapporte.', dessin: carteTuto('temoins') }
   ],
   modes: {
-    niveaux: { objectif: 'Casse les 2 codes du niveau en 2 minutes.' },
+    niveaux: { objectif: 'Casse les 2 codes du niveau en 2 minutes.', entrainement: true },
     survie: { nom: 'Infiltration', objectif: 'Un niveau par code cassé, 1 min par code. Un code raté ou une alarme coûte une clé.', etape: 'Niveau', montee: C.MONTEE }
   },
   niveaux: C.NIVEAUX,
+  descNiveau: n => { const p = C.parametres(n); return `${p.n} cases · ${p.k} couleurs${p.dbl ? ' · <em>doublons</em>' : ''}` },
   decor,
   partie
 };

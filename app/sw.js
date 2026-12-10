@@ -6,7 +6,7 @@
 // Le bloc ci-dessous est réécrit par scripts/vitrine.py à chaque publication (VERSION = empreinte des fichiers).
 // Dans l'atelier (VERSION = 'dev'), le réseau passe d'abord pour voir tout de suite ses changements.
 // <publication>
-const VERSION = '0.6.2-e898725e50d1';
+const VERSION = '0.7.0-cd5c70293467';
 const FICHIERS = [
   "./",
   "cadre/app.js",

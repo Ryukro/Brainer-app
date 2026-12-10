@@ -73,6 +73,16 @@ h2{font-size:26px;font-weight:600;margin:0 0 4px;text-align:center;line-height:1
 .barre{height:4px;border-radius:2px;background:var(--line);overflow:hidden;display:block}
 .barre i{display:block;height:100%;background:var(--jeu)}
 .niv.prochain{border-color:var(--jeu)}
+.niv:has(.d) .n{grid-row:span 3}
+.niv .d{font-size:12.5px;color:var(--muted);line-height:1.25}
+.niv .d em{font-style:normal;color:var(--jeu)}
+.grille.entr .s,.grille.entr .barre{visibility:hidden}
+.entrainement{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:10px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--key);color:var(--text);text-align:left;cursor:pointer}
+.entrainement span{flex:1;display:grid}.entrainement b{font-size:16px}.entrainement small{font-size:12.5px;color:var(--muted)}
+.interrupteur{flex:none;width:48px;height:28px;border-radius:14px;background:var(--panel);border:1.5px solid var(--line);position:relative;transition:background .15s}
+.interrupteur::after{content:'';position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.entrainement[aria-checked=true] .interrupteur{background:var(--jeu);border-color:var(--jeu)}
+.entrainement[aria-checked=true] .interrupteur::after{transform:translateX(20px);background:var(--panel)}
 
 /* --- Tutoriel --- */
 .illu{height:170px;border-radius:calc(var(--rc) - 8px);margin-bottom:14px;border:1px solid var(--line);overflow:hidden;background:var(--bg)}

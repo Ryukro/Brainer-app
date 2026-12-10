@@ -9,6 +9,7 @@ import { oublierOrigine } from './stats.js';
 import { PUBLIEE } from '../version.js';
 
 const categorie = jeu => CATEGORIES.find(c => c.id === jeu.categorie);
+let entrainement = false;   // interrupteur Entraînement de la grille des niveaux, gardé pendant la session (REGLES.md §2)
 const voile = leger => `<div class="voile${leger ? ' leger' : ''}"></div>`;
 
 // « Jouer » : un seul mode → lancement direct (grille pour Niveaux), sinon choix du mode.
@@ -74,18 +75,23 @@ export function niveaux(ctx) {
   if (!jeu.modes.niveaux) return ctx.aller(`#jeu/${jeu.id}`);
   const recs = Array.from({ length: 10 }, (_, i) => record(jeu.id, 'niveaux', i + 1));
   const prochain = recs.findIndex(r => !r) + 1;
+  const entr = !!jeu.modes.niveaux.entrainement;   // le jeu propose l'entraînement (REGLES.md §1, §2)
+  const desc = n => { try { return jeu.descNiveau?.(n) || '' } catch (e) { return '' } };   // ex. Décodeur : cases, couleurs, doublons
   app.innerHTML = `${voile()}<section class="ecran"><div class="carte milieu">
     <h2>Niveaux</h2><p class="aide">Une partie parfaite vaut 1 000 × le niveau.</p>
-    <div class="grille">${recs.map((r, i) => {
-      const n = i + 1, max = 1000 * n;
+    ${entr ? `<button class="entrainement" role="switch" aria-checked="${entrainement}"><span><b>Entraînement</b><small>Sans chrono, sans score : rien n’est enregistré</small></span><i class="interrupteur"></i></button>` : ''}
+    <div class="grille${entr && entrainement ? ' entr' : ''}">${recs.map((r, i) => {
+      const n = i + 1, max = 1000 * n, d = desc(n);
       return `<button class="niv${n === prochain ? ' prochain' : ''}" data-n="${n}" aria-label="Niveau ${n}"><span class="n">${n}</span>
-        <span class="s">${r ? nombre(r.score) : '—'} <small>/ ${nombre(max)}</small></span><span class="barre"><i style="width:${r ? Math.min(100, (r.score / max) * 100) : 0}%"></i></span></button>`;
+        ${d ? `<span class="d">${d}</span>` : ''}<span class="s">${r ? nombre(r.score) : '—'} <small>/ ${nombre(max)}</small></span><span class="barre"><i style="width:${r ? Math.min(100, (r.score / max) * 100) : 0}%"></i></span></button>`;
     }).join('')}</div>
     <button class="btn discret" data-retour>Retour</button></div></section>`;
   app.querySelector('.carte').addEventListener('click', e => {
     if (e.target.closest('[data-retour]')) return ctx.aller(modesDu(jeu).length > 1 ? `#jeu/${jeu.id}/modes` : `#jeu/${jeu.id}`);
+    const b = e.target.closest('.entrainement');
+    if (b) { entrainement = !entrainement; b.setAttribute('aria-checked', entrainement); app.querySelector('.grille').classList.toggle('entr', entrainement); return }
     const n = e.target.closest('[data-n]')?.dataset.n;
-    if (n) ctx.jouer('niveaux', +n);
+    if (n) ctx.jouer('niveaux', +n, entr && entrainement ? { entrainement: true } : undefined);
   });
 }
 

@@ -1,15 +1,15 @@
 {
- "hub": "0.6.2",
+ "hub": "0.7.0",
  "jeux": {
   "aiguillages": "0.1.3",
   "averse": "0.1.2",
   "constellation": "0.1.2",
-  "decodeur": "0.3.0",
+  "decodeur": "0.4.0",
   "dedale": "0.2.2",
   "grelons": "0.2.3",
   "meli-melo": "0.1.2",
   "trampolines": "0.1.2"
  },
- "empreinte": "e898725e50d1",
- "date": "2026-12-09T08:00:47+00:00"
+ "empreinte": "cd5c70293467",
+ "date": "2026-12-10T11:10:11+00:00"
 }
