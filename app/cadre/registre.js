@@ -12,6 +12,7 @@ export const CATEGORIES = [
 
 const SOURCES = [
   '../../jeux/aiguillages/jeu.js',
+  '../../jeux/alveole/jeu.js',
   '../../jeux/averse/jeu.js',
   '../../jeux/constellation/jeu.js',
   '../../jeux/decodeur/jeu.js',
@@ -20,6 +21,11 @@ const SOURCES = [
   '../../jeux/meli-melo/jeu.js',
   '../../jeux/trampolines/jeu.js',
 ];
+
+// Jeux en test (REGLES.md §9, « Essais ») : écrits par scripts/vitrine.py dans les copies de travail (BRAINER_EN_TEST),
+// jamais sur la vitrine. Ils portent un cadre épais distinctif (tuile et écrans).
+export const EN_TEST = [];
+export const enTest = jeu => !!jeu && EN_TEST.includes(jeu.id);
 
 // Le jeu factice sert à tester le cadre : présent tant qu'aucun jeu n'est branché, ou avec ?factice dans l'adresse.
 const FACTICE = '../test/jeu-factice.js';

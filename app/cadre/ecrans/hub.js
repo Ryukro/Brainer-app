@@ -1,5 +1,5 @@
 // Onglets du hub : Jeux, Stats, Réglages (REGLES.md §7, maquette, planche Hub).
-import { CATEGORIES, modesDu, nomDuMode } from '../registre.js';
+import { CATEGORIES, modesDu, nomDuMode, enTest } from '../registre.js';
 import { icone } from '../icones.js';
 import { stats as statsDe, reglages as lireReglages, changerReglage, toutesLesDonnees, effacerTout, profil, changerPseudo, amis, ajouterAmi, envois, envoiAutomatique, favoris, basculerFavori } from '../stockage.js';
 import { aEnvoyer, envoyer } from '../envoi.js';
@@ -30,7 +30,7 @@ const APPUI_FAVORI = 500;   // ms : appui long sur une tuile pour l'ajouter aux 
 
 export function jeux({ app, jeux, rafraichir }) {
   const fav = favoris().filter(id => jeux.some(j => j.id === id));
-  const tuile = j => `<a class="tuile" href="#jeu/${j.id}" data-fav="${j.id}" style="--jeu:${couleur(j)}"><div class="vignette"><canvas data-jeu="${j.id}" aria-hidden="true"></canvas>${fav.includes(j.id) ? `<em class="fav" aria-label="Favori">${ETOILE}</em>` : ''}</div><b>${j.nom}</b><small>${resume(j)}</small></a>`;
+  const tuile = j => `<a class="tuile${enTest(j) ? ' en-test' : ''}" href="#jeu/${j.id}" data-fav="${j.id}" style="--jeu:${couleur(j)}"><div class="vignette"><canvas data-jeu="${j.id}" aria-hidden="true"></canvas>${fav.includes(j.id) ? `<em class="fav" aria-label="Favori">${ETOILE}</em>` : ''}</div><b>${j.nom}</b><small>${resume(j)}</small></a>`;
   app.innerHTML = `<section class="ecran hub">
     <div class="hub-tete"><h1 class="marque"><img class="logo" src="icones/logo.svg" alt="" width="40" height="40">Brainer</h1></div>
     <div class="defile"><section class="categorie favoris"><h3>${ETOILE}Favoris</h3><p>Appui long sur un jeu pour l’ajouter ou le retirer</p>

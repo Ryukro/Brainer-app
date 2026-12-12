@@ -4,7 +4,7 @@
 //   #jeu/<id>  #jeu/<id>/modes|niveaux|tutoriel|stats  écrans communs d'un jeu (REGLES.md §2)
 //   #jeu/<id>/stats/niveaux|chrono|survie             détail d'un mode dans la page Stats du jeu
 // La partie n'a pas d'adresse : elle se lance depuis les modes ou la grille des niveaux.
-import { chargerJeux } from './registre.js';
+import { chargerJeux, enTest } from './registre.js';
 import { reglages, importerSiBesoin } from './stockage.js';
 import { lancerDecor } from './ui.js';
 import * as hub from './ecrans/hub.js';
@@ -57,11 +57,13 @@ function afficher() {
       etat.nettoyer = lancerPartie(ctx, mode, niveau, options);
     };
     app.style.setProperty('--jeu', couleurDe(jeu));
+    app.classList.toggle('en-test', enTest(jeu));   // jeu en test : cadre épais (REGLES.md §9)
     poserDecor(jeu);
     etat.nettoyer = (propre ? ecransJeu.ecranDuJeu(ctx, sous) : ecransJeu[sous](ctx)) || (() => {});
   } else {
     if (!hub[vue]) return aller('#jeux');
     app.style.removeProperty('--jeu');
+    app.classList.remove('en-test');
     poserDecor(null);
     ctx.sous = location.hash.slice(1).split('/').slice(1).join('/');
     etat.nettoyer = hub[vue](ctx) || (() => {});
