@@ -5,35 +5,62 @@
 // sans aucun piège du départ à la clé, puis de la clé à la sortie.
 
 // ---------- Niveaux (fiche §5) ----------
-// Une nouveauté par niveau. t : côté ; boucles : part des culs-de-sac rouverts ; pv : pièges visibles (au moins,
-// environ un pour cinq cases du chemin) ; pa : pièges activés ; noir : quarts dans le noir à la fin de l'extinction ;
-// aide : la rosace tourne avec le marcheur ; rot : un orage fait tourner la rosace toutes les rot secondes ;
-// cle : sortie fermée, clé à aller chercher ; dur : temps de l'expédition (s, mode Niveaux).
+// Version 0.3.0 (14/12/2026). t : côté ; boucles : part des culs-de-sac rouverts (0 : un seul chemin) ; chemins : nombre
+// de chemins sans piège, sans couloir commun, du départ à la sortie ; pv : pièges visibles (au moins) ; dens : pièges
+// visibles pour cinq cases du chemin ; pa : pièges activés ; noir : quarts des cases dans le noir dès l'entrée ;
+// flash : le noir s'éclaire 1 s toutes les flash secondes ; nord : le marcheur part tourné vers le nord ;
+// rot : un orage fait tourner la rosace toutes les rot secondes ; cle : sortie fermée, clé à aller chercher ;
+// dur : temps de l'expédition (s, mode Niveaux). La rosace est fixe à tous les niveaux (pétale ocre en haut : devant).
 const BASE = [
-  { t: 5, boucles: 0.3, pv: 0, pa: 0, aide: 1, dur: 90 },
-  { t: 5, boucles: 0.3, pv: 2, pa: 0, aide: 1, dur: 90 },
-  { t: 7, boucles: 0.35, pv: 2, pa: 0, aide: 1, dur: 120 },
-  { t: 7, boucles: 0.35, pv: 3, pa: 0, aide: 1, dur: 120 },
-  { t: 7, boucles: 0.4, pv: 3, pa: 0, dur: 120 },
-  { t: 7, boucles: 0.4, pv: 3, pa: 0, noir: 1, dur: 120 },
-  { t: 9, boucles: 0.45, pv: 3, pa: 2, noir: 1, dur: 180 },
-  { t: 9, boucles: 0.45, pv: 3, pa: 2, noir: 1, rot: 30, dur: 180 },
-  { t: 9, boucles: 0.5, pv: 4, pa: 2, noir: 1, rot: 27, cle: 1, dur: 180 },
-  { t: 9, boucles: 0.5, pv: 4, pa: 3, noir: 2, rot: 20, cle: 1, dur: 180 }
+  { t: 5, boucles: 0.3, chemins: 2, pv: 0, dens: 0, pa: 0, nord: 1, dur: 120 },
+  { t: 5, boucles: 0.3, chemins: 2, pv: 2, dens: 1, pa: 0, nord: 1, dur: 120 },
+  { t: 7, boucles: 0.35, chemins: 2, pv: 4, dens: 2, pa: 0, nord: 1, dur: 120 },
+  { t: 7, boucles: 0.45, chemins: 2, pv: 6, dens: 2, pa: 0, nord: 1, dur: 120 },
+  { t: 7, boucles: 0, chemins: 1, pv: 6, dens: 2, pa: 0, noir: 1, flash: 5, dur: 120 },
+  { t: 7, boucles: 0, chemins: 1, pv: 6, dens: 2, pa: 0, noir: 1, flash: 5, dur: 120 },
+  { t: 9, boucles: 0.45, chemins: 1, pv: 6, dens: 2, pa: 2, noir: 2, flash: 10, rot: 30, dur: 120 },
+  { t: 9, boucles: 0.45, chemins: 1, pv: 6, dens: 2, pa: 2, noir: 2, flash: 10, rot: 30, dur: 120 },
+  { t: 9, boucles: 0.5, chemins: 1, pv: 8, dens: 2, pa: 2, noir: 3, flash: 20, rot: 20, cle: 1, dur: 120 },
+  { t: 9, boucles: 0.5, chemins: 1, pv: 8, dens: 2, pa: 3, noir: 3, flash: 20, rot: 20, cle: 1, dur: 120 }
 ];
 export const SALLES = 3;   // une expédition (Niveaux) ; en Évasion, le niveau monte toutes les 3 salles franchies
 // Seuil de référence (REGLES §5, jeu à charge fixe) : l'expédition parfaite, 3 salles franchies au plus près du plus
 // court chemin, sans chute ni plus de 2 butées. Chaque salle vaut au plus 1000 × L / 3.
 export const NIVEAUX = BASE.map((p, i) => ({ niveau: i + 1, ...p, seuil: SALLES }));
-export function parametres(L) {   // au-delà de 10 (Évasion) : 9 × 9, orage de plus en plus fréquent (15 s au plus vite)
+export function parametres(L) {   // au-delà de 10 (Évasion) : niveau 10, orage 2 s plus tôt par niveau (10 s au plus vite)
   if (L <= 10) return NIVEAUX[L - 1];
-  return { ...NIVEAUX[9], niveau: L, rot: Math.max(15, 20 - (L - 10) * 0.5), seuil: SALLES };
+  return { ...NIVEAUX[9], niveau: L, rot: Math.max(10, 20 - (L - 10) * 2), seuil: SALLES };
 }
+export const MONTEE_RAPIDE = 120;   // Évasion : un niveau (3 salles) franchi en moins de 120 s de jeu fait sauter le suivant
+// Obscurité (0.3.0, 14/12/2026) : les lanternes à éteindre meurent une à une (de l'extérieur vers le centre), après
+// un dernier grésillement d'1 s, jusqu'au noir visé à la moitié du temps disponible (Niveaux : 60 s après l'entrée
+// dans la salle ; Évasion : moitié du temps de la salle). Dès la première éteinte, une salve rallume les lanternes
+// mortes `flash` s après la fin de la salve précédente : clignotement « film d'horreur » (environ 2 Hz, 1 à 2 s),
+// puis 2 s allumées, puis extinction en 0,2 s.
+export const NOIR_NIVEAUX = 60;
+export const demiTemps = (L, survie) => survie ? DUREE_SALLE_EVASION(L) / 2 : NOIR_NIVEAUX;
+export const GRESILLE = 1, ALLUME = 2, ETEINT = 0.2;
+const hh = q => { const v = Math.sin(q * 12.9898) * 43758.5453; return v - Math.floor(v) };
+export const dureeClignote = k => 1 + hh(k * 7.1);   // 1 à 2 s
+export const dureeSalve = k => dureeClignote(k) + ALLUME + ETEINT;
+export function horreur(u, k) {   // éclats brefs et inégaux, environ 2 Hz ; u : temps dans la salve ; renvoie 0 ou une intensité
+  const dur = dureeClignote(k), cyc = Math.floor(u / 0.5); if (u < 0 || u > dur) return 0;
+  const v = u - cyc * 0.5, deb = 0.05 + 0.2 * hh(k * 3 + cyc), len = 0.07 + 0.15 * hh(k * 5 + cyc * 2.3), I = 0.45 + 0.55 * hh(k * 11 + cyc);
+  const double = hh(k * 13 + cyc) > 0.6 && v > deb + len + 0.04 && v < deb + len + 0.09;
+  return (v > deb && v < deb + len) || double ? I : 0;
+}
+export function salve(u, k) {   // intensité des lanternes mortes pendant une salve
+  const d = dureeClignote(k); if (u < 0) return 0;
+  if (u < d) return horreur(u, k);
+  if (u < d + ALLUME) return 1;
+  return Math.max(0, 1 - (u - d - ALLUME) / ETEINT);
+}
+export const LIBERE = 1.1, GRILLE = 0.8;   // s : la clé file vers la porte, puis la grille remonte
+export const ORAGE_ANIM = 5;        // s : l'animation d'un orage (charge, message, éclair) dure 5 s au plus, avant la rotation
 export const DUREE_SALLE_EVASION = L => L <= 2 ? 40 : L <= 6 ? 50 : 70;   // s par salle en Évasion
 export const FRONT = 30, FRONT_EVASION = 15;   // le front part à 30 s de la fin (Niveaux), 15 s de la fin de la salle (Évasion)
 export const VIES_CACHEES = 3;                  // contacts avec le front tolérés ; le suivant tue
 export const PERIODE = 2.4;                     // pièges activés : cycle (s) ; pointes sorties de 0,6 à 1, tremblement de 0,45 à 0,6
-export const EXTINCTION = 40;                   // s : extinction des lanternes à éteindre
 export const etatActif = (a, t) => { const u = ((t + a.ph) % PERIODE) / PERIODE; return u >= 0.6 ? 'haut' : u >= 0.45 ? 'tremble' : 'bas' };
 // Points d'une salle franchie : 1000 × L / 3, au complet jusqu'à 25 % d'appuis de plus que le plus court chemin.
 export const pointsSalle = (L, court, appuis, brut = false) => { const v = 1000 * L / SALLES * Math.min(1, (court * 1.25) / Math.max(1, appuis)); return brut ? v : Math.round(v) };
@@ -83,12 +110,34 @@ export function bfs(s, src, bloque = []) {
 }
 export const chemin = (s, a, b, bloque) => { const r = bfs(s, a, bloque); if (r.d[b] < 0) return null; const p = []; for (let c = b; c >= 0; c = r.par[c]) p.unshift(c); return p };
 export const dirVers = (t, a, b) => [0, 1, 2, 3].find(d => voisin(t, a, d) === b);
+// Nombre de chemins de a à b sans couloir commun (flot unitaire, arrêté à `max`), en évitant les cases bloquées.
+export function cheminsDisjoints(s, a, b, bloque = [], max = 2) {
+  const { t, op } = s, N = t * t, pris = new Map(), cle = (u, v) => u * N + v, bl = new Set(bloque);
+  let n = 0;
+  while (n < max) {
+    const par = new Int32Array(N).fill(-2), q = [a]; par[a] = -1;
+    while (q.length && par[b] === -2) {
+      const c = q.shift();
+      for (let k = 0; k < 4; k++) {
+        if (!(op[c] >> k & 1)) continue; const v = voisin(t, c, k);
+        if (v < 0 || par[v] !== -2 || (bl.has(v) && v !== b)) continue;
+        const flux = (pris.get(cle(c, v)) || 0) - (pris.get(cle(v, c)) || 0); if (flux >= 1) continue;   // couloir déjà pris dans ce sens
+        par[v] = c; q.push(v);
+      }
+    }
+    if (par[b] === -2) break;
+    for (let v = b; par[v] >= 0; v = par[v]) { const u = par[v]; if (pris.get(cle(v, u))) pris.set(cle(v, u), pris.get(cle(v, u)) - 1); else pris.set(cle(u, v), (pris.get(cle(u, v)) || 0) + 1) }
+    n++;
+  }
+  return n;
+}
 
 // ---------- Génération d'une salle ----------
 // Labyrinthe à boucles ; sortie au bord, loin du centre ; clé au bout d'un cul-de-sac à mi-distance de la sortie ;
 // pièges visibles à côté de la route, du côté où mène une inversion gauche/droite ; pièges activés sur le plus court
-// chemin, seulement là où un détour sans piège existe. Garantie : un chemin sans aucun piège, départ → clé → sortie.
-export function salle(L, rnd = Math.random) {
+// chemin, seulement là où un détour sans piège existe. Garantie : un chemin sans aucun piège, départ → clé → sortie ;
+// `chemins: 2` : deux tels chemins sans couloir commun (sans clé). Option `relique` : une case au fond d'un détour.
+export function salle(L, rnd = Math.random, { relique = false } = {}) {
   const P = parametres(L), t = P.t, cc = centre(t), pick = a => a[Math.floor(rnd() * a.length)];
   for (let essai = 0; essai < 300; essai++) {
     const op = labyrinthe(t, rnd);
@@ -96,7 +145,7 @@ export function salle(L, rnd = Math.random) {
       const ds = [0, 1, 2, 3].filter(d => !(op[c] >> d & 1) && voisin(t, c, d) >= 0);
       if (ds.length) { const d = pick(ds), n = voisin(t, c, d); op[c] |= 1 << d; op[n] |= 1 << ((d + 2) % 4) }
     }
-    const s = { t, cc, op, grille: null, depart: P.aide ? 0 : Math.floor(rnd() * 4), pieges: [], actifs: [], cle: -1 };
+    const s = { t, cc, op, grille: null, depart: P.nord ? 0 : Math.floor(rnd() * 4), pieges: [], actifs: [], cle: -1 };
     const D = bfs(s, cc).d, bord = [...Array(t * t).keys()].filter(c => [0, 1, 2, 3].some(d => voisin(t, c, d) < 0));
     bord.sort((a, b) => D[b] - D[a]);
     const sortie = pick(bord.slice(0, Math.max(2, Math.ceil(bord.length / 4))));
@@ -107,8 +156,10 @@ export function salle(L, rnd = Math.random) {
       const cds = cand.filter(c => ouvertures(op, c) === 1); s.cle = pick(cds.length ? cds : cand);
     }
     s.portes = [{ c: sortie, s: cote, ok: true, fermee: !!P.cle, n: 1 }];
-    const libre = bloque => { const a = s.cle >= 0 ? chemin(s, cc, s.cle, bloque) : [cc], b = chemin(s, s.cle >= 0 ? s.cle : cc, sortie, bloque); return a && b ? [...a, ...b.slice(1)] : null };
-    const route = libre([]), surRoute = new Set(route), interdit = c => c === cc || c === sortie || c === s.cle || s.pieges.includes(c) || s.actifs.some(a => a.c === c);
+    const libre0 = bloque => { const a = s.cle >= 0 ? chemin(s, cc, s.cle, bloque) : [cc], b = chemin(s, s.cle >= 0 ? s.cle : cc, sortie, bloque); return a && b ? [...a, ...b.slice(1)] : null };
+    const libre = bloque => (P.chemins || 1) > 1 && cheminsDisjoints(s, cc, sortie, bloque, P.chemins) < P.chemins ? null : libre0(bloque);
+    const route = libre([]); if (!route) continue;
+    const surRoute = new Set(route), interdit = c => c === cc || c === sortie || c === s.cle || s.pieges.includes(c) || s.actifs.some(a => a.c === c);
     const cand = [];
     for (let i = 1; i < route.length - 1; i++) {
       const c = route[i], vin = dirVers(t, route[i - 1], c), vout = dirVers(t, c, route[i + 1]);
@@ -121,8 +172,9 @@ export function salle(L, rnd = Math.random) {
     }
     cand.sort((a, b) => b.note - a.note);
     const tous = () => [...s.pieges, ...s.actifs.map(a => a.c)];
-    const pv = P.pv ? Math.max(P.pv, Math.round(route.length / 5)) : 0;
+    const pv = P.pv ? Math.max(P.pv, Math.round(route.length * (P.dens || 1) / 5)) : 0;
     for (const x of cand) { if (s.pieges.length >= pv) break; if (libre([...tous(), x.n])) s.pieges.push(x.n) }
+    if (s.pieges.length < pv) for (const n of melanger([...Array(t * t).keys()].filter(c => !surRoute.has(c) && !interdit(c)), rnd)) { if (s.pieges.length >= pv) break; if (libre([...tous(), n])) s.pieges.push(n) }   // à côté du chemin d'abord, puis ailleurs
     if (s.pieges.length < P.pv) continue;
     const surCourt = route.slice(2, -1).filter(c => !interdit(c));
     for (const c of [...surCourt].sort(() => rnd() - 0.5)) {
@@ -134,6 +186,15 @@ export function salle(L, rnd = Math.random) {
     const sur = libre(tous());
     if (!sur) continue;
     s.route = sur; s.court = sur.length; s.routeCourte = route;
+    s.relique = -1;
+    if (relique) {   // au fond d'un détour : hors du chemin, ni piège ni clé, le plus loin possible du chemin
+      const pris = new Set([...sur, ...tous(), s.cle]), loin = bfs(s, cc, tous()).d, dc = new Int16Array(t * t).fill(-1), q = [...sur];
+      for (const c of sur) dc[c] = 0;
+      while (q.length) { const c = q.shift(); for (let k = 0; k < 4; k++) if (op[c] >> k & 1) { const n = voisin(t, c, k); if (dc[n] < 0 && !tous().includes(n)) { dc[n] = dc[c] + 1; q.push(n) } } }
+      const cds = [...Array(t * t).keys()].filter(c => !pris.has(c) && loin[c] > 0 && dc[c] >= 2);
+      if (!cds.length) continue;
+      const mx = Math.max(...cds.map(c => dc[c])); s.relique = pick(cds.filter(c => dc[c] >= Math.min(mx, 3)));
+    }
     lanternes(s, P.noir ? { quarts: P.noir } : null, rnd);
     if (P.noir && !s.ok) continue;
     return s;

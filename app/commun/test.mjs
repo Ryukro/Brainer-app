@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { hasard, entier, melanger, pioche } from './hasard.js';
 import { horloge } from './horloge.js';
 import { surBouton } from './bouton.js';
+import { EN_ESSAI, cleEssai, niveauxEssai } from './essai.js';
 
 // hasard : même graine, même suite ; valeurs dans [0, 1)
 {
@@ -47,5 +48,17 @@ import { surBouton } from './bouton.js';
   const b = { x: 10, y: 20, l: 100, texte: 'Valider' };
   assert.ok(surBouton(b, 10, 20) && surBouton(b, 110, 74));
   assert.ok(!surBouton(b, 9, 30) && !surBouton(b, 50, 75));
+}
+// niveaux d'essai : jamais hors copie privée ; lus seulement s'ils sont valides
+{
+  const m = new Map(), st = { getItem: k => m.get(k) ?? null };
+  assert.equal(EN_ESSAI, false);
+  assert.equal(cleEssai('alveole'), 'brainer.alveole.niveaux-essai');
+  m.set('brainer.alveole.niveaux-essai', JSON.stringify([{ t: 1.5 }, { t: 1.4 }]));
+  assert.equal(niveauxEssai('alveole', { stockage: st }), null);                       // EN_ESSAI faux
+  assert.deepEqual(niveauxEssai('alveole', { actif: true, stockage: st }), [{ t: 1.5 }, { t: 1.4 }]);
+  m.set('brainer.alveole.niveaux-essai', '{abîmé');
+  assert.equal(niveauxEssai('alveole', { actif: true, stockage: st }), null);
+  assert.equal(niveauxEssai('autre', { actif: true, stockage: st }), null);
 }
 console.log('briques communes : tous les tests passent');

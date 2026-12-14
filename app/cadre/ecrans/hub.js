@@ -1,5 +1,5 @@
 // Onglets du hub : Jeux, Stats, Réglages (REGLES.md §7, maquette, planche Hub).
-import { CATEGORIES, modesDu, nomDuMode, enTest } from '../registre.js';
+import { CATEGORIES, modesDu, nomDuMode, enTest, OUTILS } from '../registre.js';
 import { icone } from '../icones.js';
 import { stats as statsDe, reglages as lireReglages, changerReglage, toutesLesDonnees, effacerTout, profil, changerPseudo, amis, ajouterAmi, envois, envoiAutomatique, favoris, basculerFavori } from '../stockage.js';
 import { aEnvoyer, envoyer } from '../envoi.js';
@@ -81,6 +81,7 @@ export function reglages({ app, jeux, rafraichir, appliquerApparence }) {
       ${inter('daltonisme', 'Aide daltonisme', 'Formes en plus des couleurs')}</div>
     <div class="liste"><button data-action="exporter">Exporter mes données<span class="discret-txt">Copier</span></button>
       ${r.dev ? inter('dev', 'Mode développeur', 'Partage des parties ; s’active par un appui long sur le titre d’un jeu') : ''}
+      ${r.dev && OUTILS ? '<a href="../outils/difficulte.html">Outil de difficulté<span class="discret-txt">›</span></a>' : ''}
       <button data-action="effacer"><span class="danger">Effacer toutes mes données</span></button></div>
     <div class="liste"><div><span>Version<small data-version>Brainer ${VERSION_HUB}</small></span></div>
       <button data-action="maj">Rechercher une mise à jour<span class="discret-txt">›</span></button></div>

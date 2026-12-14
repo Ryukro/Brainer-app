@@ -106,6 +106,32 @@ export function cle(cx, x, y, s) {
   cx.restore();
 }
 
+const hh = q => { const v = Math.sin(q * 12.9898) * 43758.5453; return v - Math.floor(v) };
+export function halo(cx, x, y, s, t) {   // halo doré qui pulse (clé, reliques), visible même dans le noir
+  cx.save(); cx.globalCompositeOperation = 'lighter'; const g = cx.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, `rgba(255,214,120,${0.45 + 0.2 * Math.sin(t * 4)})`); g.addColorStop(1, 'rgba(255,214,120,0)'); cx.fillStyle = g; cx.fillRect(x - s, y - s, s * 2, s * 2); cx.restore();
+}
+export function etincelles(cx, x, y, s, t, n = 5) {   // petites étoiles à quatre branches qui s'allument autour d'un objet
+  cx.save(); cx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < n; i++) {
+    const per = 1.1 + hh(i) * 0.9, q = Math.floor((t + hh(i * 3) * per) / per), u = ((t + hh(i * 3) * per) % per) / per, a = Math.sin(u * Math.PI); if (a <= 0.02) continue;
+    const ang = hh(i * 5 + q) * 6.283, d = s * (0.35 + 0.5 * hh(i * 7 + q)), px = x + Math.cos(ang) * d, py = y + Math.sin(ang) * d, r = s * 0.16 * a;
+    cx.fillStyle = `rgba(255,236,170,${0.9 * a})`; cx.beginPath(); cx.moveTo(px, py - r); cx.lineTo(px + r * 0.22, py - r * 0.22); cx.lineTo(px + r, py); cx.lineTo(px + r * 0.22, py + r * 0.22); cx.lineTo(px, py + r); cx.lineTo(px - r * 0.22, py + r * 0.22); cx.lineTo(px - r, py); cx.lineTo(px - r * 0.22, py - r * 0.22); cx.closePath(); cx.fill();
+  }
+  cx.restore();
+}
+export function cleBrille(cx, x, y, s, t) { halo(cx, x, y, s * 1.6, t); cle(cx, x, y, s); etincelles(cx, x, y, s * 1.6, t) }   // la clé, visible et scintillante dans le noir
+// La clé file vers la porte en traînée d'or (v : 0 → 1) ; renvoie sa position
+export function cleVole(cx, kx, ky, px, py, v, c, t) {
+  const e = b => b < 0.5 ? 2 * b * b : 1 - (-2 * b + 2) ** 2 / 2, pos = b => [kx + (px - kx) * e(b), ky + (py - ky) * e(b) - Math.sin(b * Math.PI) * c * 1.2];
+  cx.save(); cx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 10; i++) { const [x, y] = pos(Math.max(0, v - i * 0.025)); cx.fillStyle = `rgba(255,214,120,${0.5 * (1 - i / 10)})`; cx.beginPath(); cx.arc(x, y, c * 0.12 * (1 - i / 12), 0, 7); cx.fill() }
+  cx.restore();
+  const [x, y] = pos(v); halo(cx, x, y, c * 0.7, t); cle(cx, x, y, c * 0.5); return [x, y];
+}
+export function jour(cx, x, y, c, a) {   // le flash de lumière du jour quand la grille remonte
+  if (a <= 0) return; cx.save(); cx.globalCompositeOperation = 'lighter'; const g = cx.createRadialGradient(x, y, 0, x, y, c * 1.4); g.addColorStop(0, `rgba(240,248,255,${0.6 * a})`); g.addColorStop(1, 'rgba(240,248,255,0)'); cx.fillStyle = g; cx.fillRect(x - c * 1.5, y - c * 1.5, c * 3, c * 3); cx.restore();
+}
+
 export function portes(cx, V, o, r) {
   const { s, G } = V, h = G.w * 0.75 * r;
   s.portes.forEach((d, k) => {

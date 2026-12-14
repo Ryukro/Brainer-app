@@ -17,7 +17,7 @@ const SPECIAUX = C.RELIQUES;
 export const deMat = m => (/^[aeiouéèêho]/.test(NOM_MATIERE[m]) ? 'd’' : 'de ') + NOM_MATIERE[m];
 export const SUCCES = [
   ...MATIERES.map((x, i) => ({ id: 'totem-niv-' + (i + 1), nom: `Totem ${deMat(x)}`, cond: `Niveau ${i + 1} parfait`, groupe: 'Totems de niveau', mini: { totem: x, forme: i } })),
-  ...SPECIAUX.map(([L, x, nom], i) => ({ id: 'totem-evasion-' + L, nom, cond: `Atteindre le niveau ${L} en Évasion`, groupe: 'Reliques d’Évasion', mini: { totem: x, forme: i, special: true } })),
+  ...SPECIAUX.map(([L, x, nom], i) => ({ id: 'totem-evasion-' + L, nom, cond: `Trouver la relique du niveau ${L} en Évasion`, groupe: 'Reliques d’Évasion', mini: { totem: x, forme: i, special: true } })),
   ...C.MORTS.map(M => ({ id: 'survie-' + M.id, nom: SURVIE[M.id], cond: `Survivre ${SURVIVRE[M.id]}`, groupe: 'Survie', mini: { mort: M.id, survie: true } })),
   { id: 'extreme', nom: 'Survivant de l’extrême', cond: 'Survivre à tous les dangers', groupe: 'Survie', mini: { toutes: true, survie: true } },
   ...C.MORTS.map(M => ({ id: 'mort-' + M.id, nom: TREPAS[M.id], cond: `Mort ${MOURIR[M.id]}`, groupe: 'Morts', mini: { mort: M.id } })),

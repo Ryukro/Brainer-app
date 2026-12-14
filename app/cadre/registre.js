@@ -26,6 +26,8 @@ const SOURCES = [
 // jamais sur la vitrine. Ils portent un cadre épais distinctif (tuile et écrans).
 export const EN_TEST = [];
 export const enTest = jeu => !!jeu && EN_TEST.includes(jeu.id);
+// Outils de l'équipe (outil de difficulté, REGLES.md §9) publiés à côté du hub : seulement dans « Brainer · dev » et « Brainer · <jeu> » (BRAINER_OUTILS).
+export const OUTILS = false;
 
 // Le jeu factice sert à tester le cadre : présent tant qu'aucun jeu n'est branché, ou avec ?factice dans l'adresse.
 const FACTICE = '../test/jeu-factice.js';

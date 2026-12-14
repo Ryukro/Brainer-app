@@ -1,14 +1,14 @@
 // Dédale — module du jeu pour le hub de Brainer (contrat : REGLES.md §1). Version « boussole ».
 // Spec : jeux/dedale/fiche.md. Logique pure dans coeur.js ; dessins partagés dans dessin.js ; succès dans succes.js.
 // Ici : mise en page, rosace, avancée du marcheur, front de fin de temps, orages, trésor, signaux au cadre.
-// Maquette validée : artefact « Brainer · visuel · dedale ».
+// Maquette : jeux/dedale/maquette.html (artefact « Brainer · dedale »).
 import * as C from './coeur.js';
 import * as D from './dessin.js';
 import * as Su from './succes.js';
 
-const VERSION = '0.2.2';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.3.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const { DX, DY, OUVERTURE, GLISSE, TRESOR, TOTEM, MORT, lisse } = D;
-const GRONDE = 1.8, ORAGE = 1.5, TOAST = 2.6;
+const GRONDE = 1.8, ORAGE = 1.5, TOAST = 2.6, CHARGE = 5 - ORAGE;   // orage : charge et message 3,5 s, éclair et rotation 1,5 s (5 s au plus, coeur.ORAGE_ANIM)
 const hash = q => { const v = Math.sin(q) * 43758.5453; return v - Math.floor(v) };
 
 // ---------- Dessins propres au jeu ----------
@@ -40,11 +40,11 @@ function sortieEffet(cx, V, r, t) {   // la lumière du jour entre par la porte 
   for (let i = 0; i < 5; i++) { const u = (t * 0.15 + i / 5) % 1, w = Math.sin(t * 1.3 + i * 2) * 0.35; const x = ex + (ix - ex) * u + px * len * w * 0.45, y = ey + (iy - ey) * u + py * len * w * 0.45; cx.fillStyle = `rgba(255,255,255,${0.7 * Math.sin(u * Math.PI)})`; cx.fillRect(x - 1, y - 1, 2, 2) }
   cx.restore();
 }
-function actifs(cx, V, m, t) {   // pièges activés : dalles à pointes, visibles à une case du marcheur
+function actifs(cx, V, m, t) {   // pièges activés : dalles à pointes, visibles à deux cases du marcheur, à une case dans le noir
   const { G } = V, w = G.c * 0.62;
   for (const a of V.s.actifs) {
     const dx = Math.abs(a.c % V.s.t - m.c % V.s.t), dy = Math.abs(Math.floor(a.c / V.s.t) - Math.floor(m.c / V.s.t));
-    a.vu = Math.max(0, Math.min(1, (a.vu || 0) + (Math.max(dx, dy) <= 1 ? 0.12 : -0.08)));
+    a.vu = Math.max(0, Math.min(1, (a.vu || 0) + (Math.max(dx, dy) <= (V.L[a.c] < 0.5 ? 1 : 2) ? 0.12 : -0.08)));
     if (a.vu <= 0) continue;
     cx.globalAlpha = a.vu;
     const [x, y] = G.cen(a.c), st = C.etatActif(a, t), tr = st === 'tremble' ? Math.sin(t * 60) * 1.2 : 0;
@@ -87,6 +87,15 @@ function frontSur(cx, V, F, N, t, toute) {
       D.scarabee(cx, px + Math.cos(a) * lat + Math.sin(t * 1.2 + g[2] * 9) * 1.2, py + Math.sin(a) * lat, a + Math.sin(t * 2 + g[2] * 7) * 0.25, c * 0.26, t * 0.35);
     }
   }
+}
+const IMG_RELIQUE = new Map();
+function imageRelique(L) {   // la miniature du succès de la relique, dessinée une fois
+  if (!IMG_RELIQUE.has(L)) { const cv = document.createElement('canvas'); cv.width = cv.height = Su.MW; const x = Su.SUCCES.find(y => y.id === 'totem-evasion-' + L); if (x) try { Su.miniSucces(cv, x) } catch (er) {} IMG_RELIQUE.set(L, cv) }
+  return IMG_RELIQUE.get(L);
+}
+function relique(cx, V, x, y, s, t) {   // la relique posée au sol : un halo doré qui pulse, la miniature par-dessus
+  D.halo(cx, x, y, s * 0.9, t);
+  cx.drawImage(imageRelique(V.s.reliqueL), x - s / 2, y - s / 2, s, s);
 }
 function suivanteMort() {   // rotation : chaque partie, la mort suivante
   let i = 0; try { i = +(localStorage.getItem('brainer.dedale.mort') || 0) || 0 } catch (er) {}
@@ -229,12 +238,13 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
   let L = niveau || 1, P = C.parametres(L);
   const dureeSalle = () => survie ? C.DUREE_SALLE_EVASION(L) : P.dur, debutFront = () => survie ? C.FRONT_EVASION : C.FRONT;
   const S = { phase: 'glisse', t: 0, t0: 0, V: null, suiv: null, salle: 0, horloge: survie ? C.DUREE_SALLE_EVASION(L) : P.dur, appuis: 0, butees: 0, chutes: 0, repousse: 0, mort: null,
-    rosOff: 0, rosVis: 0, rosT: 0, rosAnim: null, debut: 0, buteesSalle: 0, chutesSalle: 0 };
-  let m = { c: 0, cap: 0, ang: 0, x: 0, y: 0, a: 1, sc: 1 }, mv = null, choc = null, file = null, bute = null, touche = null, chute = null, rot = 0, pieces = [], sens = [0, -1], variante = 'bon', lampesT = 0;
+    rosOff: 0, rosVis: 0, rosT: 0, rosAnim: null, debut: 0, buteesSalle: 0, chutesSalle: 0, tNiv: 0, relSalle: -1, mortPiege: false };
+  let m = { c: 0, cap: 0, ang: 0, x: 0, y: 0, a: 1, sc: 1 }, mv = null, choc = null, file = null, bute = null, touche = null, chute = null, pieces = [], sens = [0, -1], variante = 'bon', lampesT = 0;
   let raf = 0, avant = performance.now(), enPause = false, finie = false, arret = false, dernierTemps = -1;
   let mortPartie = null, exact = 0, donne = 0;
   const salles = [], toasts = [];
-  const aide = () => !!P.aide;
+  // Évasion : la salle de la relique de ce niveau (une des 3, au hasard), si elle n'est pas encore obtenue
+  const tirerRelique = () => { S.relSalle = survie && C.RELIQUES.some(([n]) => n === L) && !Su.aObtenu('totem-evasion-' + L) ? Math.floor(Math.random() * C.SALLES) : -1 };
   const dpr = () => canvas.width / Math.max(1, canvas.clientWidth);
   const ecoute = Su.quandObtenu(x => toasts.push({ nom: x.nom, t: null }));
 
@@ -248,14 +258,18 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
   const ROSE = { x: 0, y: 0, r: 0 };
   const placerRose = () => { ROSE.r = Lp.r; ROSE.x = Lp.l / 2; ROSE.y = S.V && S.V.G ? Math.min(S.V.G.oy + S.V.G.S + 22 + Lp.r, Lp.h - Lp.r - 26) : Lp.h - Lp.r - 26 };
   const vueSalle = s => D.vue(s, Lp.l, Lp.h, dpr(), Lp.haut, Lp.bas, 14);
-  const nouvelle = () => { S.suiv = vueSalle(C.salle(L)) };
-  const angleRose = () => rot + S.rosVis;
+  const nouvelle = () => {
+    const rel = S.relSalle >= 0 && S.salle % C.SALLES === S.relSalle, s = C.salle(L, Math.random, { relique: rel });
+    if (s.relique >= 0) s.reliqueL = L;
+    S.suiv = vueSalle(s);
+  };
+  const angleRose = () => S.rosVis;   // la rosace est fixe (pétale ocre en haut) ; seul l'orage la fait tourner
 
   function entrer() {
     S.V = S.suiv; S.suiv = null; S.phase = 'ouverture'; S.t0 = S.t; lampesT = 0; S.debut = S.appuis; S.buteesSalle = 0; S.chutesSalle = 0;
     if (survie) { S.horloge = dureeSalle(); S.repousse = 0 }
     const s = S.V.s, [x, y] = S.V.G.cen(s.cc);
-    m = { c: s.cc, cap: s.depart, ang: s.depart * Math.PI / 2, x, y, a: 0, sc: 1 }; rot = aide() ? m.ang : 0; chute = null; mv = null; file = null; S.V.front = null;
+    m = { c: s.cc, cap: s.depart, ang: s.depart * Math.PI / 2, x, y, a: 0, sc: 1 }; chute = null; mv = null; file = null; S.V.front = null;
     placerRose();
     salles.push({ L, t: s.t, court: s.court, pieges: s.pieges.length, actifs: s.actifs.length, cle: s.cle >= 0, noir: s.noirCases || 0, appuis: 0, butees: 0, chutes: 0, repousse: 0, res: null });
   }
@@ -278,7 +292,15 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     m.cap = d; mv = { de: [m.x, m.y], a: [x, y], t: S.t, dur: 0.16, n, avant: m.c };
   }
   function erreur(d, msg) { S.butees++; S.buteesSalle++; salleEnCours().butees++; touche.ok = false; bute = { d, t: S.t, msg }; vibrer(40); signaler('erreur', { serie: 0 }) }
+  function horsPiege(c) {   // la case sûre la plus proche (ni piège visible, ni piège activé, ni front), en partant de c
+    const s = S.V.s, pg = new Set([...s.pieges, ...s.actifs.map(a => a.c)]), ok = x => !pg.has(x) && !noye(x);
+    if (ok(c)) return c;
+    const vu = new Set([c]), q = [c];
+    while (q.length) { const x = q.shift(); for (let d = 0; d < 4; d++) if (s.op[x] >> d & 1) { const n = C.voisin(s.t, x, d); if (n < 0 || vu.has(n)) continue; if (ok(n)) return n; vu.add(n); q.push(n) } }
+    return s.cc;
+  }
   function tomber(c, retour) {
+    retour = horsPiege(retour);
     S.chutes++; S.chutesSalle++; salleEnCours().chutes++; const [x, y] = S.V.G.cen(c); chute = { x, y, fissures: [0, 1, 2, 3, 4].map(() => Math.random() * 7), retour, t: S.t }; S.phase = 'chute';
     for (let i = 0; i < 14; i++) fx.emettre(x + (Math.random() - 0.5) * S.V.G.c * 0.8, y + (Math.random() - 0.5) * S.V.G.c * 0.8, 1, 'gravat');
     vibrer(150); signaler('erreur', { serie: 0 }); if (survie) signaler('vie');
@@ -301,7 +323,8 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
   }
   function mourir() {
     const V = S.V; if (!V.front) lancerFront(V);
-    const F = V.front, N0 = niveauFront(F); Su.obtenir('mort-' + F.M.id); S.phase = 'mort'; S.t0 = S.t; S.mort = { M: F.M, N0, c: m.c }; mv = null; file = null;
+    const F = V.front, N0 = niveauFront(F), M = S.mortPiege ? C.MORTS.find(x => x.id === 'pieux') : F.M;   // la dernière vie perdue sur un piège : empalé
+    Su.obtenir('mort-' + M.id); S.phase = 'mort'; S.t0 = S.t; S.mort = { M, N0, c: m.c }; mv = null; file = null;
     salleEnCours().res = 'mort'; vibrer([200, 100, 300]);
   }
   function gronder() { S.phase = 'gronde'; S.t0 = S.t; file = null; vibrer([80, 60, 120, 60, 200]) }
@@ -316,17 +339,30 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
   function sortir() {   // la salle est franchie
     const V = S.V, s = V.s, sc = salleEnCours();
     if (V.front) Su.obtenir('survie-' + V.front.M.id);
+    if (V.relique) Su.obtenir('totem-evasion-' + s.reliqueL);   // relique ramassée et salle franchie
     sc.res = 'sortie';
     exact += C.pointsSalle(L, s.court, sc.appuis, true); const points = Math.round(exact) - donne; donne += points;   // arrondi sur le cumul : 3 salles parfaites = 1000 × L
     S.salle++; signaler('reussite', { niveau: L, points });
     sens = [DX[s.portes[0].s], DY[s.portes[0].s]]; fx.emettre(V.G.portes[0].gx, V.G.portes[0].gy, 18, 'etincelle');
     if (!survie) { if (S.salle >= C.SALLES) allerTresor(); else { nouvelle(); S.phase = 'glisse'; S.t0 = S.t } return }
-    if (S.salle % C.SALLES === 0) {   // Évasion : le niveau monte toutes les 3 salles ; reliques aux paliers 12 à 20
-      L++; P = C.parametres(L); signaler('niveau', { niveau: L });
-      const R = C.RELIQUES.find(([n]) => n === L); if (R) Su.obtenir('totem-evasion-' + L);
-      if (aide() === false) rot = 0;
+    if (S.salle % C.SALLES === 0) {   // Évasion : le niveau monte toutes les 3 salles, de deux s'il a pris moins de 2 min de jeu
+      L += S.tNiv < C.MONTEE_RAPIDE ? 2 : 1; P = C.parametres(L); S.tNiv = 0; signaler('niveau', { niveau: L }); tirerRelique();
     }
     nouvelle(); S.phase = 'glisse'; S.t0 = S.t;
+  }
+
+  // ---------- obscurité : le noir arrive peu à peu, puis des salves rallument les lanternes mortes ----------
+  function obscurite(V) {
+    const s = V.s, E = s.eteintes, n = E.length, H = C.demiTemps(L, survie), T = lampesT;
+    let v = 0;
+    if (V.salve) { const u = T - V.salve.t0; v = C.salve(u, V.salve.k); if (u > C.dureeSalve(V.salve.k)) { V.prochaine = T + P.flash; V.salve = null; v = 0 } }   // la suivante : `flash` s après la fin de celle-ci
+    else if (V.prochaine != null && T >= V.prochaine) { V.salve = { t0: T, k: V.nSalves = (V.nSalves || 0) + 1 }; v = C.salve(0, V.salve.k) }
+    E.forEach((li, j) => {
+      const Tj = H * (j + 1) / n, lp = V.lampes[li];
+      if (T >= Tj) { lp.on = v; lp.off = 1 - v; if (V.prochaine == null) V.prochaine = Tj + P.flash }   // dès la première éteinte
+      else if (T > Tj - C.GRESILLE) { const f = C.horreur(T - Tj + C.GRESILLE, 50 + j); lp.on = f > 0 ? 1 : 0.35; lp.off = 1 - lp.on }   // le dernier grésillement
+      else { lp.on = 1; lp.off = 0 }
+    });
   }
 
   // ---------- avancée ----------
@@ -346,14 +382,18 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     const s = V.s;
     if (S.rosAnim) { if (S.t - S.rosAnim.t0 > ORAGE) { S.rosVis = S.rosOff * Math.PI / 2; S.rosAnim = null } return }   // la rosace frappée par l'orage : le temps ne compte pas
     if (S.phase === 'jeu' && P.rot && !mv && !chute) { S.rosT += dt; if (S.rosT >= P.rot) { orage(); return } }
+    if (V.libere != null && s.portes[0].fermee) {   // la clé libère la sortie (le jeu continue pendant ce temps)
+      const k = S.t - V.libere;
+      if (k >= C.LIBERE && !V.boum) { V.boum = true; const P0 = V.G.portes[0]; fx.emettre(P0.gx, P0.gy, 26, 'etincelle'); vibrer(60) }
+      if (k >= C.LIBERE) V.portesOuv[0] = Math.max(V.portesOuv[0], Math.min(1, (k - C.LIBERE) / C.GRILLE));
+    }
     if (S.phase === 'jeu' || S.phase === 'chute') {
-      lampesT += dt; S.horloge = Math.max(0, S.horloge - dt);
-      s.eteintes.forEach((li, j) => { const lp = V.lampes[li], T = C.EXTINCTION * (j + 1) / s.eteintes.length, b = lampesT > T - 3 && lampesT < T - 0.4; lp.off = lisse((lampesT - T + 0.4) / 0.4); lp.on = (1 - lp.off) * (b ? 0.62 + 0.38 * Math.cos(lampesT * Math.PI * 2) : 1) });
+      lampesT += dt; S.tNiv += dt; S.horloge = Math.max(0, S.horloge - dt);
+      if (s.eteintes.length) obscurite(V);
       if (S.horloge <= debutFront() && !V.front && S.phase === 'jeu' && !mv) { gronder(); return }
       if (S.horloge <= 0 && !(mv && mv.sortie)) { mourir(); return }
     }
     m.ang += (((m.cap * Math.PI / 2 - m.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 16);
-    const cible = aide() ? m.ang : 0; rot += (((cible - rot + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10);
     if (S.phase === 'chute') {
       const k = S.t - chute.t; m.sc = 1 - lisse((k - 0.3) / 0.4); m.a = m.sc;
       if (k > 1.1) { m.c = chute.retour; [m.x, m.y] = V.G.cen(m.c); m.sc = 1; m.a = 1; chute = null; S.phase = 'jeu'; if (arret) mourir() }
@@ -367,7 +407,8 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
       const fini = mv; mv = null; if (!fini.sortie) m.prev = fini.avant;
       if (fini.sortie) { sortir(); return }
       m.c = fini.n;
-      if (m.c === s.cle && !V.cle) { V.cle = true; fx.emettre(m.x, m.y, 16, 'etincelle') }
+      if (m.c === s.cle && !V.cle) { V.cle = true; V.libere = S.t; fx.emettre(m.x, m.y, 16, 'etincelle'); vibrer(40) }
+      if (m.c === s.relique && !V.relique) { V.relique = true; fx.emettre(m.x, m.y, 22, 'etincelle'); vibrer(60) }
       if (s.pieges.includes(m.c)) { tomber(m.c, fini.avant); return }
       if (file != null) { const p = file; file = null; commander(p) }
     }
@@ -381,7 +422,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     const { x, y, r } = ROSE;
     let secoue = 0;
     if (P.rot && !S.rosAnim && (S.phase === 'jeu' || S.phase === 'chute')) {   // la charge s'accumule autour de la rosace
-      const u = S.rosT / P.rot, I = Math.pow(Math.max(0, (u - 0.25) / 0.75), 1.6), sd = Math.floor(S.t * 18);
+      const u = 1 - (P.rot - S.rosT) / CHARGE, I = Math.pow(Math.max(0, u), 1.6), sd = Math.floor(S.t * 18);   // la charge : les 3,5 s avant l'éclair
       if (I > 0) {
         cx.save(); cx.globalCompositeOperation = 'lighter';
         const halo = cx.createRadialGradient(x, y, r * 0.8, x, y, r * (1.3 + 0.5 * I)); halo.addColorStop(0, `rgba(120,190,255,${0.45 * I})`); halo.addColorStop(1, 'rgba(120,190,255,0)'); cx.fillStyle = halo; cx.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
@@ -424,11 +465,12 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
   }
   function salleDessin(V, dx, dy, vivante, r, o) {
     cx.save(); cx.translate(dx, dy);
-    if (vivante) D.lumiere(V, m, 0); else V.L.fill(1);
+    if (vivante) D.lumiere(V, m, 0); else if (V.s.eteintes.length) D.lumiere(V, null, 0); else V.L.fill(1);
     cx.drawImage(V.sol, 0, 0, Lp.l, Lp.h); D.pieges(cx, V); if (vivante) actifs(cx, V, m, S.t);
-    if (V.s.cle >= 0 && !(vivante && V.cle)) D.cle(cx, ...V.G.cen(V.s.cle), V.G.c * 0.5);
     D.lueurs(cx, V, S.t);
-    if (vivante) D.noir(cx, V);
+    if (vivante || V.s.eteintes.length) D.noir(cx, V);
+    if (V.s.relique >= 0 && !V.relique) relique(cx, V, ...V.G.cen(V.s.relique), V.G.c * 0.8, S.t);   // la relique brille, même dans le noir
+    if (V.s.cle >= 0 && !(vivante && V.cle)) D.cleBrille(cx, ...V.G.cen(V.s.cle), V.G.c * 0.5, S.t);   // la clé aussi
     if (vivante && V.front) frontSur(cx, V, V.front, niveauFront(V.front), S.t, S.phase === 'mort');
     if (r > 0) sortieEffet(cx, V, r, S.t);
     D.murs(cx, V, r); D.portes(cx, V, o, r); D.supports(cx, V, S.t);
@@ -438,7 +480,9 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
       if (choc && S.t - choc.t < 0.35) { const k = 1 - (S.t - choc.t) / 0.35; bx += Math.sin(S.t * 90) * V.G.c * 0.08 * k; cx.save(); cx.globalAlpha = k * 0.6; cx.strokeStyle = coul.err; cx.lineWidth = 3; cx.beginPath(); cx.arc(m.x, m.y, V.G.c * (0.35 + 0.3 * (1 - k)), 0, 7); cx.stroke(); cx.restore() }
       const ma = S.phase === 'mort' ? m.a * (1 - lisse((S.t - S.t0 - 0.3) / 0.6)) : m.a;
       aiguille(cx, m.x + bx, m.y + by, m.ang, m.sc, ma, V.G.c);
-      if (V.cle) D.cle(cx, m.x + V.G.c * 0.3, m.y + V.G.c * 0.3, V.G.c * 0.34);
+      if (V.libere != null && S.t - V.libere < C.LIBERE) { const P0 = V.G.portes[0]; D.cleVole(cx, ...V.G.cen(V.s.cle), P0.gx, P0.gy, (S.t - V.libere) / C.LIBERE, V.G.c, S.t) }
+      if (V.libere != null) { const k = S.t - V.libere - C.LIBERE; if (k > 0 && k < C.GRILLE + 0.4) { const P0 = V.G.portes[0]; D.jour(cx, P0.gx, P0.gy, V.G.c, Math.sin(Math.min(1, k / (C.GRILLE + 0.4)) * Math.PI)) } }
+      if (V.relique) cx.drawImage(imageRelique(V.s.reliqueL), m.x - V.G.c * 0.62, m.y + V.G.c * 0.08, V.G.c * 0.42, V.G.c * 0.42);
       if (bute && S.t - bute.t < 0.6) { const a = 1 - (S.t - bute.t) / 0.6, mx = m.x + V.G.c * 0.42, my = m.y - V.G.c * 0.42; cx.globalAlpha = a; cx.fillStyle = coul.err; cx.beginPath(); cx.arc(mx, my, 9, 0, 7); cx.fill(); cx.strokeStyle = coul.onacc; cx.lineWidth = 2.2; cx.beginPath(); cx.moveTo(mx - 3.5, my - 3.5); cx.lineTo(mx + 3.5, my + 3.5); cx.moveTo(mx + 3.5, my - 3.5); cx.lineTo(mx - 3.5, my + 3.5); cx.stroke(); cx.globalAlpha = 1 }
     }
     cx.restore();
@@ -449,8 +493,8 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     cx.textAlign = 'left'; cx.fillText(survie ? `Salle ${S.salle + 1}` : `Salle ${Math.min(C.SALLES, S.salle + 1)} / ${C.SALLES}`, 12, y1);
     if (survie) { const s = Math.ceil(S.horloge); cx.textAlign = 'right'; cx.fillStyle = S.horloge <= debutFront() ? coul.err : coul.muted; cx.fillText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, Lp.l - 12, y1) }
     const msg = S.rosAnim ? 'La boussole s’affole !' : S.phase === 'mort' ? S.mort.M.titre : S.phase === 'chute' ? 'Piège !' : S.phase === 'gronde' ? 'Le tombeau gronde…'
-      : S.phase === 'jeu' && P.rot && S.rosT > P.rot - 5 ? 'La boussole perd le nord !!'
-      : bute && bute.msg && S.t - bute.t < 1.6 ? bute.msg : V.front ? 'Le tombeau se remplit !' : V.s.cle >= 0 && !V.cle ? 'Prends la clé, puis la sortie' : 'Rejoins la sortie';
+      : S.phase === 'jeu' && P.rot && S.rosT > P.rot - CHARGE ? 'La boussole perd le nord !!'
+      : bute && bute.msg && S.t - bute.t < 1.6 ? bute.msg : V.front ? 'Le tombeau se remplit !' : V.libere != null && S.t - V.libere < C.LIBERE + C.GRILLE ? 'La sortie s’ouvre !' : V.s.relique >= 0 && !V.relique ? 'Une relique est cachée ici !' : V.s.cle >= 0 && !V.cle ? 'Prends la clé, puis la sortie' : 'Rejoins la sortie';
     cx.textAlign = 'center'; cx.fillStyle = coul.text; cx.font = `600 15px ${coul.police}`; cx.fillText(msg, Lp.l / 2, y2);
   }
   function toast() {   // un succès obtenu : une bannière en haut de la zone, l'un après l'autre
@@ -519,7 +563,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     signaler('fin', { stats, journal: { v: VERSION, mode, niveau: survie ? L : niveau, salles, mort: S.mort ? S.mort.M.id : null, butees: S.butees, chutes: S.chutes, restant: survie ? undefined : +S.horloge.toFixed(1) } });
   }
 
-  nouvelle(); S.t0 = S.t - GLISSE;   // la première salle s'ouvre tout de suite
+  tirerRelique(); nouvelle(); S.t0 = S.t - GLISSE;   // la première salle s'ouvre tout de suite
   raf = requestAnimationFrame(image);
 
   return {
@@ -527,7 +571,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     reprendre() { enPause = false; avant = performance.now() },
     // Fin demandée par le cadre (plus de vie en Évasion) : le front emporte le marcheur, ou le trésor s'ouvre (Niveaux).
     terminer() {
-      if (finie || arret) return; arret = true;
+      if (finie || arret) return; arret = true; S.mortPiege = survie && S.phase === 'chute';
       if (S.phase === 'jeu' || S.phase === 'gronde') { if (S.phase === 'gronde') { canvas.style.transform = ''; S.phase = 'jeu' } survie ? mourir() : allerTresor() }
       else if (S.phase === 'glisse' && !survie && S.suiv !== 'tresor') allerTresor();
       else if (S.phase === 'glisse' && survie) { if (!S.suiv) nouvelle(); entrer() }
@@ -535,7 +579,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     arreter() { finie = true; cancelAnimationFrame(raf); canvas.style.transform = ''; ecoute(); canvas.removeEventListener('pointerdown', pointeur); removeEventListener('keydown', clavier) },
     redimensionner() {
       couleurs(); mettreEnPage();
-      const refaire = V => { const n = vueSalle(V.s); Object.assign(n, { lampes: V.lampes, portesOuv: V.portesOuv, marques: V.marques, grille: V.grille, cle: V.cle }); if (V.front) n.front = { ...fabriquerFront(n, V.front.M, V.front.t0), h0: V.front.h0 }; return n };
+      const refaire = V => { const n = vueSalle(V.s); Object.assign(n, { lampes: V.lampes, portesOuv: V.portesOuv, marques: V.marques, grille: V.grille, cle: V.cle, relique: V.relique, libere: V.libere, boum: V.boum, salve: V.salve, prochaine: V.prochaine, nSalves: V.nSalves }); if (V.front) n.front = { ...fabriquerFront(n, V.front.M, V.front.t0), h0: V.front.h0 }; return n };
       if (S.V) { S.V = refaire(S.V); [m.x, m.y] = S.V.G.cen(m.c); mv = null; if (chute) { [chute.x, chute.y] = S.V.G.cen(m.c) } }
       if (S.suiv && typeof S.suiv === 'object') S.suiv = vueSalle(S.suiv.s);
       placerRose();
@@ -547,7 +591,7 @@ export default {
   id: 'dedale',
   nom: 'Dédale',
   categorie: 'vis',
-  version: '0.2.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.3.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Guide le marcheur, trouve la sortie.',
   couleur: { nuit: '#e9a868', jour: '#94501f', contraste: '#f0a35c' },
   vie: '<path d="M9 2.6a3 3 0 0 1 6 0V4h-1.6V2.7a1.4 1.4 0 0 0-2.8 0V4H9z"/><path d="M7 5h10l-1.5 2.4h-7z"/><path fill-rule="evenodd" d="M8.5 8h7v10h-7zM12 10c1.4 1.6 1.7 2.9 1.2 3.9a1.4 1.4 0 0 1-2.4 0c-.5-1-.2-2.3 1.2-3.9z"/><path d="M7 18.6h10L16 21H8z"/>',

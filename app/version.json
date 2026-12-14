@@ -1,16 +1,16 @@
 {
- "hub": "0.7.1",
+ "hub": "0.7.2",
  "jeux": {
   "aiguillages": "0.1.3",
   "alveole": "0.1.1",
   "averse": "0.1.2",
   "constellation": "0.1.2",
   "decodeur": "0.4.0",
-  "dedale": "0.2.2",
+  "dedale": "0.3.0",
   "grelons": "0.2.3",
   "meli-melo": "0.1.2",
   "trampolines": "0.1.2"
  },
- "empreinte": "0a3ef0575f18",
- "date": "2026-12-12T02:22:15+00:00"
+ "empreinte": "0dc2d6aac8be",
+ "date": "2026-12-14T19:54:27+00:00"
 }
