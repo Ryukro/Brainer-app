@@ -9,7 +9,7 @@ import { preparer, pointeur, charte } from '../../app/commun/canvas.js';
 import { dessinerBouton, surBouton } from '../../app/commun/bouton.js';
 import { niveauxEssai } from '../../app/commun/essai.js';
 
-const VERSION = '0.2.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.3.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const COULEUR = { nuit: '#ff8fb8', jour: '#b0306a', contraste: '#ff9ec4' };
 const DUREE = 120;         // Niveaux : 2 minutes de jeu, comptées pendant la chute et la réponse (fiche §3)
 const PRET = 0.7;          // une nouvelle tirelire se pose, horloge gelée
@@ -117,7 +117,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     if (enPause || finie || phase !== 'saisie' || !saisie) return;
     const r = P.repondre(+saisie);
     const ms = Math.round((t - attente) * 1000); reponses.push(ms);
-    Object.assign(tour, { rep: r.annonce, ms, res: r.ok ? 'ok' : 'err' });
+    Object.assign(tour, { rep: r.annonce, ms, res: r.ok ? 'ok' : 'err', ...(r.saut ? { saut: true } : {}) });
     res = r; t0 = t;
     if (survie) { phase = 'oeil'; fini = t + OEIL } else { phase = 'casse'; fini = t + CASSE }
     if (r.ok) {
@@ -167,8 +167,8 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
 
   // Textes de la consigne et du repère
   const consigne = () => phase === 'chute' ? 'Compte…' : phase === 'saisie' ? 'Combien dans la tirelire ?'
-    : res ? (res.ok ? 'Juste !' : survie ? 'Raté : la tirelire se fêle' : `Raté : il y avait ${res.juste}`) : survie ? 'Gros magot' : 'Nouvelle tirelire';
-  const repere = () => survie ? `Magot : ${P.justesNiveau} / ${C.MONTEE} avant le palier suivant`
+    : res ? (res.ok ? (res.saut ? 'Palier parfait : saut !' : 'Juste !') : survie ? 'Raté : la tirelire se fêle' : `Raté : il y avait ${res.juste}`) : survie ? 'Gros magot' : 'Nouvelle tirelire';
+  const repere = () => survie ? `Magot : ${P.justesNiveau} / ${C.MONTEE} avant le palier suivant` + (!P.fautePalier && P.niveau + 2 <= C.SAUT_MAX ? ' · sans fêlure : saut' : '')
     : `Tirelire ${Math.min(P.jouees + (phase === 'chute' || phase === 'saisie' ? 1 : 0), C.TIRELIRES) || 1} / ${C.TIRELIRES}` + (phase === 'chute' ? ` · pièce ${i + 1} / ${P.chaine.length}` : '');
 
   const dessiner = ms => {
@@ -250,14 +250,14 @@ export default {
   id: 'tirelire',
   nom: 'Tirelire',
   categorie: 'num',
-  version: '0.2.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.3.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Garde le compte de la tirelire, puis casse-la.',
   couleur: COULEUR,
   vie: '<path d="M12 5.2c4.6 0 8.3 3.1 8.3 7.1 0 2.2-1.1 4.1-2.9 5.4l.4 2.4h-2.6l-.4-1.4a10 10 0 0 1-5.6 0l-.4 1.4H6.2l.4-2.4c-1.8-1.3-2.9-3.2-2.9-5.4 0-1.2.3-2.3.9-3.3L3.2 5.6l3.3 1.3A9.4 9.4 0 0 1 12 5.2z"/>',
   tutoriel: TUTO.map((x, k) => ({ titre: x.titre, texte: x.texte, dessin: carteTuto(k) })),
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 5 tirelires, 2 min.' },
-    survie: { nom: 'Gros magot', objectif: 'Une seule tirelire qui grossit : regarde par le groin toutes les quelques pièces. 3 fêlures et elle casse.', montee: C.MONTEE }
+    survie: { nom: 'Gros magot', objectif: 'Une seule tirelire qui grossit : regarde par le groin toutes les quelques pièces. Un palier sans fêlure fait sauter le suivant. 3 fêlures et elle casse.', montee: C.MONTEE }
   },
   niveaux: C.NIVEAUX,
   seuilAu: () => C.TIRELIRES,

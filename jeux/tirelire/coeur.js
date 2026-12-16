@@ -21,6 +21,7 @@ const TABLE = [
 ];
 export const TIRELIRES = 5;      // Niveaux : 5 tirelires par partie (seuil de référence)
 export const MONTEE = 3;         // Gros magot : 3 coups d'œil justes font monter d'un niveau
+export const SAUT_MAX = 8;       // montée rapide (REGLES.md §3) : un palier sans fêlure fait sauter le suivant, jusqu'au niveau 8
 export const NIVEAU_MAX = 20;
 export const LENT = 1.5;         // une pièce × ou ÷ reste 1,5 × t (fiche §3)
 
@@ -104,6 +105,7 @@ export class Partie {
     this.chaine = null; this.attendu = null;
     this.jouees = 0; this.reussies = 0;
     this.justesNiveau = 0;      // Gros magot : coups d'œil justes au niveau en cours
+    this.fautePalier = false;   // Gros magot : une fêlure dans le palier en cours (pas de montée rapide)
     this.feles = 0;             // Gros magot : fêlures (vies perdues)
     this.plusGros = 0;          // plus gros total juste annoncé
   }
@@ -118,21 +120,23 @@ export class Partie {
     return chaine;
   }
 
-  // Le joueur annonce un total. Renvoie { ok, juste, annonce, avant, niveau, monte } ;
+  // Le joueur annonce un total. Renvoie { ok, juste, annonce, avant, niveau, monte, saut } ;
+  // saut : montée rapide, le palier suivant est sauté (le cadre le crédite de 1 000 points, REGLES.md §5) ;
   // avant : contenu de la tirelire avant la chaîne ; on repart toujours du vrai total (fiche §3).
   repondre(annonce) {
     if (this.chaine == null) throw new Error('réponse sans chaîne');
     const juste = this.attendu, ok = annonce === juste, niveau = this.niveau;
-    this.jouees++; let monte = false;
+    this.jouees++; let monte = false, saut = false;
     if (ok) {
       this.reussies++; this.plusGros = Math.max(this.plusGros, juste);
       if (this.survie && ++this.justesNiveau >= MONTEE) {
-        this.justesNiveau = 0; monte = true; this.niveau++;
+        saut = !this.fautePalier && this.niveau + 2 <= SAUT_MAX;
+        this.justesNiveau = 0; this.fautePalier = false; monte = true; this.niveau += saut ? 2 : 1;
         this.atteint = Math.max(this.atteint, Math.min(this.niveau, NIVEAU_MAX));
       }
-    } else if (this.survie) this.feles++;
+    } else if (this.survie) { this.feles++; this.fautePalier = true }
     this.total = this.survie ? juste : 0;
     this.chaine = null;
-    return { ok, juste, annonce, avant: this.depart, niveau, monte };
+    return { ok, juste, annonce, avant: this.depart, niveau, monte, saut };
   }
 }
