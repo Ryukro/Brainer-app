@@ -75,6 +75,7 @@ h2{font-size:26px;font-weight:600;margin:0 0 4px;text-align:center;line-height:1
 .niv.prochain{border-color:var(--jeu)}
 .niv:has(.d) .n{grid-row:span 3}
 .niv .d{font-size:12.5px;color:var(--muted);line-height:1.25}
+.grille:not(.entr) .niv .d{display:none}   /* paramètres du niveau : seulement avec l'entraînement activé (REGLES.md §2) */
 .niv .d em{font-style:normal;color:var(--jeu)}
 .grille.entr .s,.grille.entr .barre{visibility:hidden}
 .entrainement{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:10px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:var(--key);color:var(--text);text-align:left;cursor:pointer}

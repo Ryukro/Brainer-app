@@ -1,5 +1,5 @@
 {
- "hub": "0.7.2",
+ "hub": "0.7.3",
  "jeux": {
   "aiguillages": "0.1.3",
   "alveole": "0.1.1",
@@ -11,6 +11,6 @@
   "meli-melo": "0.1.2",
   "trampolines": "0.1.2"
  },
- "empreinte": "0dc2d6aac8be",
- "date": "2026-12-14T19:54:27+00:00"
+ "empreinte": "8015a2c9971b",
+ "date": "2026-12-16T09:12:23+00:00"
 }
