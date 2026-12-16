@@ -20,6 +20,7 @@ const SOURCES = [
   '../../jeux/grelons/jeu.js',
   '../../jeux/meli-melo/jeu.js',
   '../../jeux/tir-forain/jeu.js',
+  '../../jeux/tirelire/jeu.js',
   '../../jeux/trampolines/jeu.js',
 ];
 
