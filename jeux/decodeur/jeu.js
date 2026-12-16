@@ -2,7 +2,7 @@
 // Spec : jeux/decodeur/fiche.md ; logique pure : coeur.js ; maquette validée : jeux/decodeur/maquette.html.
 import * as C from './coeur.js';
 
-const VERSION = '0.4.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.4.1';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const PRET = 0.7;          // « Prêt ? » au début, horloge arrêtée (s)
 const LED = 0.08;          // les témoins s'allument un à un (s)
 const SUITE_OK = 1.4;      // code cassé : le code reste révélé avant le suivant (s)
@@ -114,6 +114,29 @@ function decor(canvas) {
       voyant(c, k, x0 + (i % cols) * pas, y0 + Math.floor(i / cols) * pas, r, false, a);
     });
     raf = requestAnimationFrame(dessiner);
+  };
+  raf = requestAnimationFrame(dessiner);
+  return { arreter: () => cancelAnimationFrame(raf) };
+}
+
+// ---------- Vignette de la tuile du hub (REGLES.md §1) : un essai se compose, les témoins s'allument, puis le code est cassé ----------
+// Boucle de 4 s : 1er essai (4 voyants un à un, témoins 2 bien placés, 1 mal placé), 2e essai, 4 témoins phosphore et éclair.
+function vignette(canvas) {
+  const c = canvas.getContext('2d'), essais = [[[0, 4, 2, 5], 2, 1], [[0, 2, 4, 5], 4, 0]];
+  let raf = 0, dernier = -1;
+  const dessiner = ms => {
+    raf = requestAnimationFrame(dessiner); if (ms - dernier < 30) return; dernier = ms;
+    const t = ms / 1000, u = t % 4, dpr = canvas.width / Math.max(1, canvas.clientWidth), l = canvas.clientWidth, h = canvas.clientHeight;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); peindreFond(c, l, h, t);
+    const r = Math.min(h * 0.13, l * 0.075), pas = r * 2.5, s = r * 0.62, lt = (4 / 2) * s * 1.35;
+    const x0 = (l - (3 * pas + r * 1.6 + lt)) / 2 + r;
+    essais.forEach(([e, b, m], j) => {
+      const debut = j * 1.6, y = h * (0.33 + j * 0.36);
+      e.forEach((k, i) => { const a = Math.min(1, Math.max(0, (u - debut - i * 0.18) / 0.12)); voyant(c, a > 0 ? k : -1, x0 + i * pas, y, r, false, a > 0 ? a : 1) });
+      const allumes = Math.max(0, Math.min(4, Math.floor((u - debut - 0.8) / 0.12) + 1));
+      temoins(c, x0 + 3 * pas + r * 1.6, y, 4, b, m, s, allumes);
+    });
+    if (u > 2.9) { c.globalAlpha = Math.max(0, 0.35 - (u - 2.9) * 0.3); c.fillStyle = PHOSPHORE; c.fillRect(0, 0, l, h); c.globalAlpha = 1 }   // code cassé
   };
   raf = requestAnimationFrame(dessiner);
   return { arreter: () => cancelAnimationFrame(raf) };
@@ -365,7 +388,7 @@ export default {
   id: 'decodeur',
   nom: 'Décodeur',
   categorie: 'rai',
-  version: '0.4.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.4.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Casse le code du coffre ennemi grâce aux témoins.',
   couleur: { nuit: '#72f57e', jour: '#1d7a2a', contraste: '#7dff6e' },
   vie: '<path fill-rule="evenodd" d="M7.5 6.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 0 1 0-11zm0 3.2a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 0 0 0-4.6z"/><path d="M12.6 10.7h9.4v2.6h-1.5v3.4h-2.5v-3.4h-1.2v2.3h-2.5v-2.3h-1.7z"/>',
@@ -381,5 +404,6 @@ export default {
   niveaux: C.NIVEAUX,
   descNiveau: n => { const p = C.parametres(n); return `${p.n} cases · ${p.k} couleurs${p.dbl ? ' · <em>doublons</em>' : ''}` },
   decor,
+  vignette,
   partie
 };

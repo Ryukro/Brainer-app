@@ -205,6 +205,7 @@ td small,.discret-txt{color:var(--muted)}
 /* vignette : le décor tourne dans un écran de téléphone virtuel (390 × 844) recadré au centre, il remplit toute la vignette */
 .vignette{position:relative;height:84px;overflow:hidden;background:var(--bg)}
 .vignette canvas{position:absolute;left:0;top:50%;width:100%;height:auto;aspect-ratio:390/844;transform:translateY(-50%);display:block}
+.vignette canvas.vig{top:0;height:100%;aspect-ratio:auto;transform:none}   /* vignette propre au jeu : toile à la taille de la tuile */
 .tuile b{display:block;font-size:14.5px;font-weight:600;padding:5px 8px 0;color:var(--jeu)}
 .tuile small{display:block;font-size:12px;color:var(--muted);padding:0 8px 7px;font-variant-numeric:tabular-nums}
 .tuile{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

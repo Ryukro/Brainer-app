@@ -393,6 +393,28 @@ export function vie(c, x, y, taille, coul, plein = true, contour = '#93a7c2', mo
 export const plomb = (c, x, y, taille, coul, plein, contour) => vie(c, x, y, taille, coul, plein, contour, 'plomb');
 
 // ---------- Décor d'accueil (menus) : le stand, une cible sort de temps en temps et pivote ----------
+// Vignette de la tuile du hub (REGLES.md §1) : dessinée dans une scène de 204 × 168 mise à l'échelle de la tuile.
+// Une cible se dresse de dos, pivote sur le canard du poster, est touchée (bascule, éclats) puis redescend ; boucle de 2,4 s.
+export function vignette(c, l, h, t, cache = {}) {
+  const L = 204, H = 168, z = Math.min(l / L, h / H);
+  c.save(); c.translate((l - L * z) / 2, (h - H * z) / 2); c.scale(z, z);
+  if (!cache.G) { const cel = 84, cx = 132, yr = 156;
+    cache.G = { l: L, h: H, cel, R: cel * 0.33, col: 1, lig: 1, ox: cx - cel / 2, oy: yr - 0.86 * cel, W: cel, H: cel, centres: [[cx, yr]] };
+    cache.fond = peindreStand(cache.G, (c.getTransform().a || 1)) }
+  const G = cache.G, [cx, cy] = G.centres[0], R = G.R;
+  c.drawImage(cache.fond, 0, 0, L, H);
+  const u = t % 2.4, monte = q => cl(q / MONTEE);
+  let b = null;
+  if (u < 0.45) b = { face: 'dos', vers: 'canard', tour: cl((u - 0.3) / PIVOT), sortie: monte(u) };
+  else if (u < 1.15) b = { face: 'canard', sortie: 1 };
+  else { const q = (u - 1.15) / 0.5; b = { face: 'canard', tombe: cl(q / 0.4), sortie: q < 0.5 ? 1 : 1 - lisse(cl((q - 0.5) / 0.5)) } }
+  cible(c, cx, cy, G, b); rail(c, G, 0);
+  if (u >= 1.15 && u < 1.85) { const e = (u - 1.15) / 0.7; eclats(c, cx, cy - R * 1.75, R, e); etoiles(c, cx, cy - R * 1.75, R, e) }
+  guirlande(c, L, t);
+  c.save(); c.translate(42, 50); poster(c, 54, 70, 'canard', 'Fredoka'); c.restore();   // le poster de la cible
+  c.restore();
+}
+
 export function decor(c, l, h, t, cache = {}) {
   if (!cache.G || cache.G.l !== l || cache.G.h !== h) { cache.G = geometrie(l, h, 9); cache.fond = peindreStand(cache.G, c.getTransform().a || 1) }
   const G = cache.G; c.drawImage(cache.fond, 0, 0, l, h);

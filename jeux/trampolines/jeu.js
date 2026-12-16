@@ -118,6 +118,33 @@ function decor(canvas) {
   return boucle(canvas, (c, l, h, t, dt) => peindreCirque(c, l, h, t, dt, ci, true));
 }
 
+// ---------- Vignette de la tuile du hub (REGLES.md §1) : piste 3 × 3, la balle entre, rebondit sur deux trampolines et sort ----------
+const VIGNETTE = { n: 3, miroirs: { '2,0': '\\', '2,2': '/' }, entree: { cote: 'T', i: 0 } };
+function vignette(canvas) {
+  const ci = preparerCirque(), tr = C.trajet(VIGNETTE.n, VIGNETTE.miroirs, VIGNETTE.entree), pts = tr.pts;
+  const seg = pts.slice(1).map((p, i) => Math.abs(p[0] - pts[i][0]) + Math.abs(p[1] - pts[i][1])), total = seg.reduce((a, b) => a + b, 0);
+  let derniere = -1;
+  return boucle(canvas, (c, l, h, t, dt) => {
+    if (t - derniere < 1 / 30 && derniere >= 0) return; derniere = t;   // 30 images par seconde suffisent
+    peindreCirque(c, l, h, t, dt, ci, false);
+    const N = VIGNETTE.n + 1, cs = Math.min(l, h) * 0.96 / N, ox = (l - cs * N) / 2, oy = (h - cs * N) / 2;   // une demi-case de bord : piste en grand
+    const X = col => ox + (col + 1) * cs, Y = r => oy + (r + 1) * cs;
+    c.fillStyle = 'rgba(15,29,51,.92)'; rond(c, ox + cs * 0.5, oy + cs * 0.5, VIGNETTE.n * cs, VIGNETTE.n * cs, cs * 0.25); c.fill();
+    const u = t % 3, d = Math.min(1, u / 2) * total;   // 2 s de trajet, 1 s de pause
+    let reste = d, x = X(pts[0][1]), y = Y(pts[0][0]), touche = -1;
+    c.strokeStyle = TRAJET; c.lineWidth = Math.max(2, cs * 0.12); c.lineCap = 'round'; c.lineJoin = 'round'; c.globalAlpha = u < 2 ? 1 : 1 - (u - 2); c.beginPath(); c.moveTo(x, y);
+    for (let i = 0; i < seg.length && reste > 0; i++) {
+      const k = Math.min(1, reste / seg[i]), [r0, c0] = pts[i], [r1, c1] = pts[i + 1];
+      x = X(c0 + (c1 - c0) * k); y = Y(r0 + (r1 - r0) * k); c.lineTo(x, y); reste -= seg[i];
+      if (k === 1 && i + 1 < pts.length - 1) touche = i + 1;
+    }
+    c.stroke(); c.globalAlpha = 1;
+    for (const key in VIGNETTE.miroirs) { const [r, col] = key.split(',').map(Number); trampoline(c, X(col), Y(r), cs, VIGNETTE.miroirs[key], touche >= 0 && pts[touche][0] === r && pts[touche][1] === col && u < 2) }
+    if (u < 2) balle(c, x, y, cs * 0.24);
+    else marque(c, X(pts[pts.length - 1][1]), Y(pts[pts.length - 1][0]) + cs * 0.45, cs, true);   // ✓ à la sortie, dans la tuile
+  });
+}
+
 // ---------- Tutoriel : 3 illustrations (piste 4 × 4 de l'exemple de la fiche) ----------
 const EXEMPLE = { n: 4, miroirs: { '1,0': '\\', '1,3': '\\', '3,1': '/' }, entree: { cote: 'T', i: 0 } };
 function illustration(k) {
@@ -380,7 +407,7 @@ export default {
   id: 'trampolines',
   nom: 'Trampolines',
   categorie: 'mem',
-  version: '0.1.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.1.3',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Retiens les trampolines, devine où sort la balle.',
   couleur: { nuit: '#f08cff', jour: '#9c1fb0', contraste: '#e7a0ff' },
   vie: '<path fill-rule="evenodd" d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM3.4 10.7h17.2v2.6H3.4z"/>',
@@ -393,5 +420,6 @@ export default {
   niveaux: C.NIVEAUX,
   seuilAu: () => C.GRILLES,
   decor,
+  vignette,
   partie
 };

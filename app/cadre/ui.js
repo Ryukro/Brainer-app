@@ -5,8 +5,8 @@ export const nombre = n => Math.round(n).toLocaleString('fr-FR');
 export const pourcent = x => `${Math.round(x * 100)} %`;
 
 // Adapte la taille interne d'un canvas à sa taille affichée (écrans haute densité).
-export function dimensionner(canvas) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+export function dimensionner(canvas, max = 3) {
+  const dpr = Math.min(window.devicePixelRatio || 1, max);
   const l = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(l * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(l * dpr); canvas.height = Math.round(h * dpr);
@@ -23,6 +23,31 @@ export function lancerDecor(jeu, canvas) {
   const surResize = () => { dimensionner(canvas); poignee?.redimensionner?.() };
   addEventListener('resize', surResize);
   return () => { removeEventListener('resize', surResize); try { poignee?.arreter?.() } catch (e) {} };
+}
+
+// Vignettes animées des tuiles (hub, Stats) : la vignette du jeu (`vignette(canvas)`, REGLES.md §1) sur une toile à la taille
+// de la tuile, sinon son décor recadré ; seulement quand la tuile est à l'écran (arrêtée hors de l'écran). Renvoie l'arrêt général.
+export function lancerVignettes(racine, jeux) {
+  const toiles = [...racine.querySelectorAll('canvas[data-jeu]')], jeuDe = c => jeux.find(j => j.id === c.dataset.jeu);
+  toiles.forEach(c => { if (typeof jeuDe(c)?.vignette === 'function') c.classList.add('vig') });
+  const lancer = c => {
+    const jeu = jeuDe(c);
+    if (!jeu) return () => {};
+    if (typeof jeu.vignette !== 'function') return lancerDecor(jeu, c);
+    dimensionner(c, 2);
+    let poignee = null;
+    try { poignee = jeu.vignette(c, { dpr: c.width / Math.max(1, c.clientWidth) }) } catch (e) { console.error(`[${jeu.id}] vignette :`, e) }
+    return () => { try { poignee?.arreter?.() } catch (e) {} };
+  };
+  if (!('IntersectionObserver' in window)) { const a = toiles.map(lancer); return () => a.forEach(f => f()) }
+  const actives = new Map();
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    const c = e.target;
+    if (e.isIntersecting && !actives.has(c)) actives.set(c, lancer(c));
+    else if (!e.isIntersecting && actives.has(c)) { actives.get(c)(); actives.delete(c) }
+  }), { rootMargin: '60px' });
+  toiles.forEach(c => io.observe(c));
+  return () => { io.disconnect(); actives.forEach(f => f()); actives.clear() };
 }
 
 let minuteurToast = 0;

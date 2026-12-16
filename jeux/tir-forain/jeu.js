@@ -7,7 +7,7 @@ import * as D from './dessin.js';
 import { horloge } from '../../app/commun/horloge.js';                 // briques communes (REGLES.md §9)
 import { preparer, pointeur, charte } from '../../app/commun/canvas.js';
 
-const VERSION = '0.5.2';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.5.3';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const COULEUR = { nuit: '#ff8fb8', jour: '#b0285f', contraste: '#ff8cc6' };
 
 // ---------- Son : deux coups de cloche au changement de cible (fiche §2), réglage « Son » du hub ----------
@@ -35,6 +35,16 @@ function decor(canvas) {
   const dessiner = ms => { const { l, h } = preparer(canvas, c); D.decor(c, l, h, ms / 1000, cache); raf = requestAnimationFrame(dessiner) };
   raf = requestAnimationFrame(dessiner);
   return { arreter: () => cancelAnimationFrame(raf), redimensionner: () => { cache.G = null } };
+}
+
+// ---------- Vignette de la tuile du hub : boucle courte, 30 images par seconde (REGLES.md §1) ----------
+function vignette(canvas) {
+  const c = canvas.getContext('2d'), cache = {};
+  let raf = 0, dernier = -1;
+  const dessiner = ms => { raf = requestAnimationFrame(dessiner); if (ms - dernier < 30) return; dernier = ms;
+    const { l, h } = preparer(canvas, c); D.vignette(c, l, h, ms / 1000, cache) };
+  raf = requestAnimationFrame(dessiner);
+  return { arreter: () => cancelAnimationFrame(raf) };
 }
 
 // ---------- Tutoriel : 3 cartes (fiche §6), illustrations animées ----------
@@ -245,7 +255,7 @@ export default {
   id: 'tir-forain',
   nom: 'Tir forain',
   categorie: 'ctl',
-  version: '0.5.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.5.3',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Touche les cibles des posters Wanted, jamais les autres.',
   couleur: COULEUR,
   vie: `<path d="${D.VIE.d}" fill-rule="${D.VIE.regle}" transform="rotate(${D.VIE.rot} 12 12)"/>`,
@@ -257,5 +267,6 @@ export default {
   niveaux: C.NIVEAUX,
   seuilAu: L => C.parametres(L).seuil,
   decor,
+  vignette,
   partie
 };

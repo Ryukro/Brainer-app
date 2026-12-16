@@ -17,7 +17,7 @@ import { icone } from '../icones.js';
 import { stats as statsDe, reglages, profil, amis, retirerAmi, journal } from '../stockage.js';
 import { maximum } from '../score.js';
 import { resumeJeu } from '../partage.js';
-import { nombre, lancerDecor, toast, copier, confirmer } from '../ui.js';
+import { nombre, lancerVignettes, toast, copier, confirmer } from '../ui.js';
 
 const MAX = 100000, MEILLEURS = 3, SURVIE_MAX = 20000;
 const echap = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -159,13 +159,13 @@ export function hub(ctx) {
       }).join('')}`;
   }
   app.innerHTML = `<section class="ecran hub"><h1 class="titre-onglet">Stats</h1>${sel}<div class="defile">${corps}${mention}<div style="height:12px"></div></div>${onglets()}</section>`;
-  const arrets = [...app.querySelectorAll('canvas[data-jeu]')].map(c => lancerDecor(jeux.find(j => j.id === c.dataset.jeu), c));
+  const arretVignettes = lancerVignettes(app, jeux);
   app.querySelector('.defile').addEventListener('click', async e => {
     const d = e.target.closest('[data-depuis]'); if (d) origine = { href: d.dataset.depuis, nom: 'Stats' };
     const id = e.target.closest('[data-retirer]')?.dataset.retirer;
     if (id && await confirmer({ titre: 'Retirer cet ami ?', texte: 'Ses stats importées seront effacées de cet appareil.', oui: 'Retirer' })) { retirerAmi(id); ctx.rafraichir() }
   });
-  return () => arrets.forEach(a => a());
+  return () => arretVignettes();
 }
 
 // Comparaison avec un ami : par jeu, Niveaux (plus haut niveau), Chrono et Survie.

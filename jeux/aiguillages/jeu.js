@@ -175,11 +175,18 @@ function moteur(cv, opts) {
     W = cv.clientWidth; H = cv.clientHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     if (!board) return;
-    const pad = 12, hz = horizEdge();
+    const pad = opts.vignette ? 5 : 12, hz = horizEdge();   // vignette : le réseau occupe toute la tuile
     const gw = board.cols + (hz ? MARGIN : 0), gh = board.rows + (hz ? 0 : MARGIN);
     cell = Math.min((W - 2 * pad) / gw, (H - 2 * pad) / gh);
     ox = (W - cell * gw) / 2 + (board.edge === 'left' ? MARGIN * cell : 0);
     oy = (H - cell * gh) / 2 + (board.edge === 'top' ? MARGIN * cell : 0);
+    if (opts.vignette) {   // vignette : cadrer sur les cases occupées (voies, aiguillages, gares), pas sur toute la grille
+      let c0 = Infinity, c1 = -Infinity, r0 = Infinity, r1 = -Infinity;
+      board.grid.forEach((n, i) => { if (!n) return; const c = i % board.cols, r = Math.floor(i / board.cols); c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r) });
+      const w = c1 - c0 + 1, h = r1 - r0 + 1;
+      cell = Math.min((W - 2 * pad) / w, (H - 2 * pad) / h);
+      ox = (W - cell * w) / 2 - c0 * cell; oy = (H - cell * h) / 2 - r0 * cell;
+    }
     if (mode !== 'build') buildBg();
   }
   const X = gx => ox + gx * cell, Y = gy => oy + gy * cell;
@@ -201,7 +208,7 @@ function moteur(cv, opts) {
   }
   // herbe texturée + quelques arbres et rochers sur les cases libres (jamais au contact des voies)
   function drawGround(b) {
-    const [x, y, w, h] = boardRect();
+    const [x, y, w, h] = opts.vignette ? [-8, -8, W + 16, H + 16] : boardRect();   // vignette : l'herbe couvre toute la tuile
     if (!board.decor) {
       const R = AIG.makeRng(board.nodes.length * 7919 + board.entry.c * 31 + board.entry.r);
       const blades = [], patches = [], items = [];
@@ -227,9 +234,10 @@ function moteur(cv, opts) {
     rr(b, x, y, w, h, 16); b.clip();
     for (const [px, py, s, v] of D.patches) { b.fillStyle = v < 0.5 ? 'rgba(30,60,25,.06)' : 'rgba(150,190,100,.05)'; b.beginPath(); b.ellipse(x + px * w, y + py * h, cell * s, cell * s * 0.6, v * 3, 0, 7); b.fill(); }
     b.lineWidth = 1.2; b.lineCap = 'round';
-    { const z = board.zone; b.fillStyle = 'rgba(10,30,10,.16)';
+    if (!opts.vignette) { const z = board.zone; b.fillStyle = 'rgba(10,30,10,.16)';
       b.beginPath(); b.rect(x, y, w, h); b.rect(X(z.c) - cell * 0.12, Y(z.r) - cell * 0.12, (z.cols + 0.24) * cell, (z.rows + 0.24) * cell); b.fill('evenodd'); }
-    for (const [px, py, v] of D.blades) { b.strokeStyle = v < 0.5 ? 'rgba(25,55,20,.28)' : 'rgba(170,210,120,.22)'; const xx = x + px * w, yy = y + py * h; b.beginPath(); b.moveTo(xx, yy); b.lineTo(xx + (v - 0.5) * 3, yy - 3 - v * 3); b.stroke(); }
+    // vignette : pas de brins d'herbe ni d'assombrissement hors zone (à 100 px, ils font un hachurage qui scintille) ; herbe lisse et taches douces
+    if (!opts.vignette) for (const [px, py, v] of D.blades) { b.strokeStyle = v < 0.5 ? 'rgba(25,55,20,.28)' : 'rgba(170,210,120,.22)'; const xx = x + px * w, yy = y + py * h; b.beginPath(); b.moveTo(xx, yy); b.lineTo(xx + (v - 0.5) * 3, yy - 3 - v * 3); b.stroke(); }
     for (const it of D.items) {
       const cx = X(it.c), cy = Y(it.r), s = cell * 0.2 * it.s;
       if (it.k === 'tree') {
@@ -331,8 +339,13 @@ function moteur(cv, opts) {
   }
   function follow(tr) {
     const n = tr.node;
+    // décor (démo) : l'aiguillage suivant bascule pendant que le train traverse la case d'avant, pas une fois le train dessus
+    if (S.demo && tr.t > 0.4 && n.outs.length) {
+      const d = n.outs[tr.oi], nx = board.grid[(n.r + DR[d]) * board.cols + n.c + DC[d]], need = nx && tr.route.sws.find(x => x.sw === nx);
+      if (need && !nx.locked && nx.state !== need.state && !S.trains.some(o => o !== tr && o.node === nx && !o.committed)) { nx.state = need.state; nx.pulse = 1; }
+    }
     if (tr.committed) return;
-    if (S.demo && !n.locked) { const need = tr.route.sws.find(x => x.sw === n); if (need && n.state !== need.state && tr.t > 0.15) { n.state = need.state; n.pulse = 1; } }
+    if (S.demo && !n.locked) { const need = tr.route.sws.find(x => x.sw === n); if (need && n.state !== need.state) { n.state = need.state; n.pulse = 1; } }
     if (tr.oi !== n.state) { tr.prevSeg = tr.seg; tr.blend = 1; tr.oi = n.state; tr.seg = n.segs[tr.oi]; }
     if (tr.t >= COMMIT) {
       tr.committed = true;
@@ -471,8 +484,8 @@ function moteur(cv, opts) {
   function startDemo() {
     if (mode === 'demo' && S && S.demo) return;
     gm = 'niveaux';
-    board = buildBoard(3);
-    if (cv.clientWidth > cv.clientHeight * 1.2) transposer(board);   // cadre en paysage (tutoriel) : réseau couché, il occupe toute la largeur
+    board = buildBoard(opts.vignette ? 2 : 3);   // vignette : un petit réseau (niveau 2), grossi à la taille de la tuile
+    if (cv.clientWidth > cv.clientHeight * (opts.vignette ? 1 : 1.2)) transposer(board);   // cadre en paysage (tutoriel) : réseau couché, il occupe toute la largeur
     S = { demo: true, pt: 0, clock: 0, el: 0, trains: [], bag: [], palier: 1, pk: 0, score: 0, serie: 0, bestSerie: 0, ok: 0, ko: 0, particles: [], popups: [], next: 0.5 };
     bg = null; mode = 'demo'; layout(); lastHud = ''; hud();
   }
@@ -956,7 +969,7 @@ export default {
   id: 'aiguillages',
   nom: 'Aiguillages',
   categorie: 'att',
-  version: '0.1.3',
+  version: '0.1.4',
   accroche: 'Chaque train à sa gare.',
   couleur: { nuit: '#ffb703', jour: '#9a4f00', contraste: '#e69f00' },
   vie: '<path fill-rule="evenodd" d="M6 3h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 6v4h10V6z"/><circle cx="8" cy="20" r="2"/><circle cx="16" cy="20" r="2"/>',
@@ -972,5 +985,7 @@ export default {
   niveaux: Array.from({ length: 10 }, (_, i) => ({ niveau: i + 1, seuil: nTrainsDu(i + 1), gares: PT[i + 1].g, trains: nTrainsDu(i + 1) })),
   importer,
   decor(canvas) { return moteur(canvas, { demo: true }); },
+  // vignette de la tuile du hub (REGLES.md §1) : la même démo, sur une toile à la taille de la tuile (réseau couché, centré)
+  vignette(canvas) { return moteur(canvas, { demo: true, vignette: true }); },
   partie({ canvas, mode, niveau, signaler }) { return moteur(canvas, { gm: mode, level: niveau, signaler }); }
 };

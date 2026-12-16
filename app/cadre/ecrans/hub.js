@@ -5,7 +5,7 @@ import { stats as statsDe, reglages as lireReglages, changerReglage, toutesLesDo
 import { aEnvoyer, envoyer } from '../envoi.js';
 import { VITRINE, codeStats, lienStats, lireCode, mesParties } from '../partage.js';
 import { svgQR } from '../qr.js';
-import { nombre, lancerDecor, toast, confirmer, copier } from '../ui.js';
+import { nombre, lancerVignettes, toast, confirmer, copier } from '../ui.js';
 import { VERSION_HUB } from '../version.js';
 import { hub as hubStats } from './stats.js';
 import { rechercherMaj, versionPubliee } from '../maj.js';
@@ -42,7 +42,7 @@ export function jeux({ app, jeux, rafraichir }) {
         ${'<div class="tuile bientot">Bientôt</div>'.repeat(Math.max(0, 3 - ici.length))}</div></section>`;
     }).join('')}<div style="height:16px"></div></div>
     ${onglets('jeux')}</section>`;
-  const arrets = [...app.querySelectorAll('canvas[data-jeu]')].map(c => lancerDecor(jeux.find(j => j.id === c.dataset.jeu), c));
+  const arretVignettes = lancerVignettes(app, jeux);   // vignettes animées, seulement à l'écran (REGLES.md §1)
   // Appui long (0,5 s) sur une tuile : favori ajouté ou retiré ; l'appui court ouvre toujours le jeu.
   const defile = app.querySelector('.defile');
   let minuteur = 0, fait = false, depart = null;
@@ -59,7 +59,7 @@ export function jeux({ app, jeux, rafraichir }) {
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => defile.addEventListener(n, () => { clearTimeout(minuteur); depart = null }));
   defile.addEventListener('click', e => { if (fait) { e.preventDefault(); fait = false } }, true);
   defile.addEventListener('contextmenu', e => { if (e.target.closest('[data-fav]')) e.preventDefault() });
-  return () => { clearTimeout(minuteur); arrets.forEach(a => a()) };
+  return () => { clearTimeout(minuteur); arretVignettes() };
 }
 
 // Onglet Stats : vues Catégories et Jeux, puis catégorie et pages Stats des jeux (ecrans/stats.js).
