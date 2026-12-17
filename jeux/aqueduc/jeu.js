@@ -8,10 +8,12 @@ import * as D from './dessin.js';
 import { preparer, pointeur, charte } from '../../app/commun/canvas.js';   // briques communes (REGLES.md §9)
 import { entier } from '../../app/commun/hasard.js';
 
-const VERSION = '0.1.1';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.1.2';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const RELIE = 1.0;         // l'eau court jusqu'aux bassins avant le réseau suivant (s)
 const DEBORDE = 2.8;       // débordement : l'eau suit les canaux reliés (1,6 s), noie la grille, se retire
 const HAUT = 40;           // bandeau de consigne au-dessus de la grille (px)
+const DUREE = 120;         // Niveaux : 2 minutes (le minuteur du bandeau est tenu par le cadre)
+const PRESSION = 30;       // Niveaux : la pression monte dans la noria pendant les 30 dernières secondes
 
 // Boucle d'animation commune (décor, vignette, tutoriel) : dessin(c, l, h, t) à chaque image, pas plus de `ips` images par seconde.
 function anime(canvas, dessin, ips = 60) {
@@ -55,7 +57,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
   const K = charte(canvas, { jeu: '#5ee0e6' });
   canvas.style.touchAction = 'manipulation';
 
-  let raf = 0, avant = performance.now(), t = 0;   // t : temps d'animation (s), arrêté en pause
+  let raf = 0, avant = performance.now(), t = 0;   // t : temps d'animation (s), arrêté en pause ; en Niveaux, suit le minuteur du cadre
   let enPause = false, arret = false, finie = false;
   let phase = 'jeu', t0 = 0, ecoule = 0, ecoul = null, dernierTemps = -1;   // jeu | relie | deborde ; ecoule : temps de crue (s)
   const anim = new Map(), rounds = []; let tour = null, curseur = -1, geo = null;
@@ -80,10 +82,12 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     phase = 'relie'; t0 = t;
   };
 
-  const deborder = () => {
+  // Débordement : en Crue, la crue d'un réseau a débordé (une erreur, une vie) ; en Niveaux, les 2 minutes sont écoulées
+  // (pas de vie en jeu : le réseau en cours déborde, puis la partie se termine).
+  const deborder = (crue = true) => {
     ecoul = P.deborder(); phase = 'deborde'; t0 = t;
-    clore('crue');
-    signaler('erreur'); signaler('vie');
+    clore(crue ? 'crue' : 'fin');
+    if (crue) { signaler('erreur'); signaler('vie') }
     if (vibrations) try { navigator.vibrate?.(200) } catch {}
   };
 
@@ -109,7 +113,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
   canvas.addEventListener('pointerdown', toucher);
   addEventListener('keydown', clavier);
 
-  const consigne = () => phase === 'relie' ? 'Relié !' : phase === 'deborde' ? 'Crue : une vie perdue'
+  const consigne = () => phase === 'relie' ? 'Relié !' : phase === 'deborde' ? (survie ? 'Crue : une vie perdue' : 'Temps écoulé : ça déborde !')
     : survie ? `Niveau ${P.niveau} · ${P.justesNiveau} / ${C.MONTEE}` + (!P.fautePalier && P.niveau + 2 <= C.SAUT_MAX ? ' · sans crue : saut' : '')
     : `Réseau ${Math.min(P.relies + 1, C.RESEAUX)} / ${C.RESEAUX}`;
 
@@ -136,7 +140,7 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     const g = P.g, q = phase === 'deborde' ? Math.min(1, (t - t0) / 1.6) : -1;
     const eau = q >= 0 ? D.debord(ecoul, q) : P.eau;
     geo = D.partie(c, l, h - HAUT, { grille: g, ...eau, fini: phase === 'relie', anim, t,
-      crueP: survie && phase === 'jeu' ? Math.min(1, ecoule / P.p.crue) : null,
+      crueP: phase !== 'jeu' ? null : survie ? Math.min(1, ecoule / P.p.crue) : t > DUREE - PRESSION ? Math.min(1, (t - DUREE + PRESSION) / PRESSION) : null,
       secousse: q >= 0.55 && t - t0 < 2.2 ? Math.sin(t * 60) * 4 : 0 });
     if (curseur >= 0) { c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.strokeRect(geo.ox + (curseur % geo.c) * geo.s + 2, geo.oy + Math.floor(curseur / geo.c) * geo.s + 2, geo.s - 4, geo.s - 4) }
     c.restore();
@@ -144,9 +148,32 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     raf = requestAnimationFrame(dessiner);
   };
 
+  // Après une partie perdue sur un réseau (temps écoulé ou dernière crue) : la dernière image montre la solution, avec un halo sur
+  // les dalles du réseau que le joueur n'avait pas bien tournées. Le cadre la laisse voir quand on touche hors de la carte de fin.
+  let manquees = null;
+  const dessinerSolution = () => {
+    const g = P.g, { l, h } = preparer(canvas, c), sol = { ...g, masques: g.solution };
+    D.fond(c, l, h);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#f4ead8'; c.font = `600 17px ${K.police}`;
+    c.fillText(manquees.length ? `La solution · ${manquees.length} dalle${manquees.length > 1 ? 's' : ''} à tourner` : 'La solution', l / 2, HAUT / 2);
+    c.save(); c.translate(0, HAUT);
+    const G = D.partie(c, l, h - HAUT, { grille: sol, ...C.couler(sol), fini: true, t });
+    for (const i of manquees) {   // halo : contour blanc épais et lueur d'eau, lisible sans la couleur
+      const x = G.ox + (i % G.c) * G.s, y = G.oy + Math.floor(i / G.c) * G.s;
+      c.save(); c.shadowColor = '#5ee0e6'; c.shadowBlur = G.s * 0.4; c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(3, G.s * 0.08);
+      c.beginPath(); c.roundRect(x + 3, y + 3, G.s - 6, G.s - 6, G.s * 0.14); c.stroke(); c.restore();
+    }
+    c.restore();
+  };
+
   function finir() {
     if (finie) return;
     finie = true; cancelAnimationFrame(raf);
+    if (P.g && tour && tour.res !== 'ok') {   // réseau perdu : la solution reste dessinée sous l'écran de fin
+      const g = P.g, mouille = C.couler({ ...g, masques: g.solution }).eau;
+      manquees = g.masques.map((m, i) => mouille[i] && !g.fixe[i] && !g.pont[i] && g.solution[i] !== C.PONT && m !== g.solution[i] ? i : -1).filter(i => i >= 0);
+      dessinerSolution();
+    }
     if (tour && !tour.res) clore('fin');
     const faits = rounds.filter(x => x.res === 'ok'), moy = faits.length ? faits.reduce((s, x) => s + x.ms, 0) / faits.length / 1000 : 0;
     const stats = [{ nom: 'Réseaux reliés', valeur: String(P.relies) }, { nom: 'Temps par réseau', valeur: faits.length ? `${moy.toFixed(1).replace('.', ',')} s` : '—' }];
@@ -161,9 +188,10 @@ function partie({ canvas, mode, niveau, signaler, vibrations }) {
     pause() { enPause = true },
     reprendre() { enPause = false; avant = performance.now() },
     // Fin demandée par le cadre (temps écoulé, plus de vie, victoire) : l'animation en cours se termine, puis fin.
-    terminer() { arret = true; if (phase === 'jeu') finir() },
+    // Niveaux, temps écoulé : le réseau en cours déborde d'abord (même animation qu'en Crue), puis fin.
+    terminer() { arret = true; if (phase === 'jeu') { if (!survie && P.g) deborder(false); else finir() } },
     arreter() { finie = true; cancelAnimationFrame(raf); canvas.removeEventListener('pointerdown', toucher); removeEventListener('keydown', clavier) },
-    redimensionner() {}
+    redimensionner() { if (finie && manquees) dessinerSolution() }
   };
 }
 
@@ -171,7 +199,7 @@ export default {
   id: 'aqueduc',
   nom: 'Aqueduc',
   categorie: 'rai',
-  version: '0.1.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.1.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Fais couler l’eau jusqu’à chaque bassin, sans fuite.',
   couleur: { nuit: '#5ee0e6', jour: '#0b6e78', contraste: '#4fe3f0' },
   vie: `<path fill-rule="evenodd" d="${D.VIE}"/>`,
