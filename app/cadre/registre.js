@@ -13,6 +13,7 @@ export const CATEGORIES = [
 const SOURCES = [
   '../../jeux/aiguillages/jeu.js',
   '../../jeux/alveole/jeu.js',
+  '../../jeux/aqueduc/jeu.js',
   '../../jeux/averse/jeu.js',
   '../../jeux/constellation/jeu.js',
   '../../jeux/decodeur/jeu.js',
