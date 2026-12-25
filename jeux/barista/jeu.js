@@ -7,9 +7,9 @@ import { preparer, pointeur, charte } from '../../app/commun/canvas.js';   // br
 import { horloge } from '../../app/commun/horloge.js';
 import { niveauxEssai } from '../../app/commun/essai.js';
 
-const VERSION = '0.1.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.1.1';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const COULEUR = { nuit: '#ff8080', jour: '#b3262a', contraste: '#ff7f7f' };
-const PRET = 1.2, BANNIERE = 1.5, DEPLACEMENT = 2.2, RETOUR = 0.9;   // s : « Prêt ? » ; annonce de niveau ; la même quand les machines changent de place (jeu arrêté) ; texte d'un retour
+const PRET = 1.2, BANNIERE = 1.5, DEPLACEMENT = 2.2, RETOUR = 0.9, ALERTE = 3;   // s : « Prêt ? » ; annonce de niveau ; la même quand les machines changent de place (jeu arrêté) ; texte d'un retour ; « Débordé » sur l'onglet
 
 // Dessin animé dans une toile du cadre : peindre(c, l, h, t), au plus une image toutes les `pas` ms
 function animer(canvas, peindre, pas = 0) {
@@ -30,7 +30,7 @@ function partie({ canvas, mode, niveau, signaler }) {
   let K = charte(canvas, { jeu: COULEUR.nuit });
   const table = niveauxEssai('barista') || C.NIVEAUX, param = n => ({ ...C.NIVEAUX[n - 1], ...table[n - 1] });
   let L = survie ? 1 : chrono ? C.CHARGE_CHRONO : niveau;
-  const s = C.service(param(L)), v = C.valeur(L) * (chrono ? 2 : 1);   // Chrono : le double (REGLES.md §5)
+  const s = C.service(param(L)), v = chrono ? C.valeurChrono : C.valeur(L);   // Chrono : son propre seuil (fiche §9)
   const temps = horloge({ duree: survie ? 1e9 : chrono ? C.DUREE_CHRONO : C.DUREE, signaler: survie ? null : signaler });
   canvas.style.touchAction = 'none';
   let raf = 0, avant = performance.now(), t = 0, enPause = false, finie = false, fermeture = null, attente = PRET;
@@ -71,7 +71,7 @@ function partie({ canvas, mode, niveau, signaler }) {
     if (quoi === 'pret') { if (j) { j.vue = vue; if (j.faux) j.sauve = true } return }
     if (quoi === 'faux') { if (j) j.res = 'faux'; return }
     if (j) j.res = 'deb';
-    debordes++; perte = true; alertes[m] = 2; dire(verre, false, '✕ Débordé');
+    debordes++; perte = true; alertes[m] = ALERTE; dire(verre, false, '✕ Débordé');
     signaler('erreur');
     if (survie) signaler('vie');   // la troisième : le cadre appelle terminer()
     if (fermeture && !fermeture.vu) { fermeture.vu = true; if (!s.centre) { vue = m; retours.length = 0 } }   // montrer le verre qui a coûté la partie
@@ -113,6 +113,9 @@ function partie({ canvas, mode, niveau, signaler }) {
     for (const f of s.avancer(dt)) if (!fermeture || !fermeture.vu) arrive(f);
     if (temps.avancer(dt)) finir();
   }
+  // À tous les niveaux : un verre qui va déborder, ou vient de déborder, sur la machine qu'on ne voit pas
+  const deborde = m => s.machines[m].some(x => x.etat === 'rate' && x.deborde);
+  const alerte = m => (alertes[m] > 0 ? 'deborde' : s.machines[m].some(x => x.etat === 'pret' && x.p < D.URGENCE) ? 'vite' : null);
   function dessiner(ms) {
     const dt = Math.min(0.1, Math.max(0, (ms - avant) / 1000)); avant = ms;
     if (!enPause && !finie) etape(dt);
@@ -123,7 +126,7 @@ function partie({ canvas, mode, niveau, signaler }) {
     teintes(K); D.fond(c, l, h);
     if (enPause) return;   // commandes et verres cachés : pas de réflexion pendant la pause
     const V = s.verres(vue), voir = !s.centre && param(L).voy > 0, prets = m => (voir ? s.machines[m].filter(x => x.etat === 'pret').length : 0), i = V.indexOf(choisi[vue]);
-    geo = D.partie(c, l, h, { vue, centre: s.centre, commandes: s.commandes, machines: { [vue]: V }, choisi: i < 0 ? null : i, voyants: { '-1': prets(-1), 1: prets(1) }, alertes: { '-1': alertes[-1] > 0, 1: alertes[1] > 0 }, t });
+    geo = D.partie(c, l, h, { vue, centre: s.centre, commandes: s.commandes, machines: { [vue]: V }, choisi: i < 0 ? null : i, voyants: { '-1': prets(-1), 1: prets(1) }, alertes: { '-1': alerte(-1), 1: alerte(1) }, rates: { '-1': deborde(-1), 1: deborde(1) }, t });
     for (const r of retours) D.retour(c, r.x, r.y, r.ok, r.mot, r.t / RETOUR);
     if (banniere) D.annonce(c, l, h, banniere.titre, banniere.sous, Math.min(1, banniere.t / 0.15, (banniere.duree - banniere.t) / 0.25));
     else if (attente > 0) D.annonce(c, l, h, 'Prêt ?');
@@ -151,7 +154,7 @@ export default {
   id: 'barista',
   nom: 'Barista',
   categorie: 'att',
-  version: '0.1.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.1.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Deux machines, deux mains, trop de commandes.',
   couleur: COULEUR,
   vie: `<path d="${D.VIE}"/>`,
@@ -159,7 +162,7 @@ export default {
   tutoriel: [
     { titre: 'Lis les commandes', texte: 'Elles pendent aux rails. Une icône : simple. Deux icônes : double. Retiens-en une.', dessin: carte(0) },
     { titre: 'Prépare sur une machine', texte: 'Touche un verre libre, puis les ingrédients : une fois simple, deux fois double, trois fois retiré. Puis ▶ au-dessus du verre.', dessin: carte(1) },
-    { titre: 'Sers à temps', texte: 'Touche ✓ avant que le contour vert se vide. Trop tard, il déborde : en Survie, une vie perdue. La corbeille libère la place.', dessin: carte(2) }
+    { titre: 'Sers à temps', texte: 'Vert : c’est prêt, touche ✓. Orange : vite, il va déborder ! Trop tard, il déborde : en Survie, une vie perdue. La corbeille libère la place.', dessin: carte(2) }
   ],
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 2 min pour servir toutes les commandes.' },

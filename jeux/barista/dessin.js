@@ -5,14 +5,16 @@
 // Style : réaliste et sobre (matières, ombres, lumière chaude). Ce qui ne bouge pas (fond, machine, papier, ingrédients) est peint une fois et gardé en image.
 
 // c : teinte du liquide dans le verre ; `rang` : place de la couche, du fond vers le haut.
-import { MAX_INGREDIENTS } from './coeur.js';
+import { MAX_DOSES, dosesDe } from './coeur.js';
 export const INGREDIENTS = [
   { id: 'cafe', nom: 'Café', c: '#3a1c10', rang: 3 }, { id: 'lait', nom: 'Lait', c: '#ead9c2', rang: 2 }, { id: 'chocolat', nom: 'Chocolat', c: '#5e3019', rang: 1 },
   { id: 'caramel', nom: 'Caramel', c: '#c4741c', rang: 0 }, { id: 'vanille', nom: 'Vanille', c: '#efd58e', rang: 4 }, { id: 'chantilly', nom: 'Chantilly', c: '#fbf5ea', rang: 5 }];
 const PAR_ID = Object.fromEntries(INGREDIENTS.map(i => [i.id, i]));
-const OK = '#5fe0a0', ERR = '#ff7a6b', TXT = '#fff4e8', DOUX = '#cdb7a6', ENCRE = '#3a241b';
+const OK = '#5fe0a0', ERR = '#ff6a5a', VITE = '#ffa02e', LANCER = '#ffe3b8', TXT = '#fff4e8', DOUX = '#cdb7a6', ENCRE = '#3a241b';
 export const COULEURS = { jeu: '#ff8080', onacc: '#0a1322', police: 'Fredoka,system-ui,sans-serif' };
 
+export const URGENCE = 0.45;   // part du délai où un verre prêt devient pressant : il gonfle, tout passe à l'orange
+const urgent = v => v.etat === 'pret' && v.p < URGENCE, battre = t => 0.5 + 0.5 * Math.sin(t * 11);   // moins de 2 battements par seconde
 export const DUREE_DEBORDEMENT = 1.8;   // s, animation seule : le verre est raté dès le début
 const borne = x => Math.max(0, Math.min(1, x)), doux = x => { x = borne(x); return x * x * (3 - 2 * x) };
 const rr = (c, x, y, l, h, r) => { c.beginPath(); c.roundRect(x, y, l, h, r) };
@@ -169,7 +171,7 @@ function pastille(c, x, y, r, signe, coul) {
 
 // Bouton d'un verre, au-dessus de lui : ▶ lancer, contour qui se remplit (préparation), ✓ servir et contour qui se vide, corbeille pour jeter.
 function boutonVerre(c, x, y, l, h, v, t) {
-  const e = v.etat, actif = e === 'compose' || e === 'pret' || e === 'rate', coul = e === 'pret' ? OK : e === 'rate' ? ERR : COULEURS.jeu, presse = e === 'pret' && v.p < 0.45 ? 1 + 0.025 * Math.sin(t * 16) : 1, r = 13, k = 2.5;
+  const e = v.etat, actif = e === 'compose' || e === 'pret' || e === 'rate', vite = urgent(v), coul = vite ? VITE : e === 'pret' ? OK : e === 'rate' ? ERR : LANCER, presse = vite ? 1 + 0.03 * Math.sin(t * 11) : 1, r = 13, k = 2.5;
   c.save(); c.translate(x + l / 2, y + h / 2); c.scale(presse, presse);
   const w = l / 2 - k, q = h / 2 - k;   // contour, parcouru depuis le milieu du haut dans le sens des aiguilles
   const tour = () => { c.beginPath(); c.moveTo(0, -q); c.arcTo(w, -q, w, q, r); c.arcTo(w, q, -w, q, r); c.arcTo(-w, q, -w, -q, r); c.arcTo(-w, -q, 0, -q, r); c.closePath() };
@@ -178,7 +180,7 @@ function boutonVerre(c, x, y, l, h, v, t) {
   const part = e === 'prep' || e === 'pret' ? v.p : actif ? 1 : 0, long = 4 * (w + q) - 8 * r + 2 * Math.PI * r;
   if (part > 0) { tour(); if (part < 1) c.setLineDash([long * part, long]); c.strokeStyle = e === 'prep' ? '#ffd9a0' : coul; c.stroke(); c.setLineDash([]) }
   rr(c, -l / 2 + 7, -h / 2 + 7, l - 14, h - 14, r - 4); c.fillStyle = actif ? coul : '#3d2a22'; c.fill();
-  const signe = actif ? (e === 'compose' ? COULEURS.onacc : '#0a1322') : DOUX, mot = l >= 98 ? { compose: 'Lancer', pret: 'Servir', rate: 'Jeter' }[e] : '';   // le mot s'ajoute au signe quand il tient
+  const signe = actif ? '#0a1322' : DOUX, mot = l >= 98 ? { compose: 'Lancer', pret: vite ? 'Vite !' : 'Servir', rate: 'Jeter' }[e] : '';   // le mot s'ajoute au signe quand il tient
   if (mot) { c.font = `600 16px ${COULEURS.police}`; const m = c.measureText(mot).width; texte(c, mot, 11, 1, 16, signe); c.translate(-m / 2 - 3, 0) }
   c.fillStyle = c.strokeStyle = signe; c.lineCap = c.lineJoin = 'round'; c.lineWidth = 3; c.beginPath();
   if (e === 'vide') { c.moveTo(-7, 0); c.lineTo(7, 0); c.moveTo(0, -7); c.lineTo(0, 7); c.stroke() }
@@ -191,16 +193,24 @@ function boutonVerre(c, x, y, l, h, v, t) {
 
 const niveauVerse = mix => Math.min(0.4, 0.07 * Object.values(mix).reduce((s, n) => s + n, 0));
 
+// L'emplacement entier s'allume : vert, prêt ; orange qui bat, bientôt débordé ; rouge, débordé.
+function halo(c, b, v, t) {
+  const vite = urgent(v), coul = v.etat === 'pret' ? (vite ? VITE : OK) : v.etat === 'rate' && v.deborde ? ERR : null; if (!coul) return;
+  const f = vite ? 0.45 + 0.55 * battre(t) : 1; c.save(); rr(c, b.x + 1.5, b.y + 1.5, b.l - 3, b.h - 3, 14);
+  c.globalAlpha = (vite ? 0.34 : v.etat === 'pret' ? 0.2 : 0.22) * f; c.fillStyle = coul; c.fill(); c.globalAlpha = v.etat === 'rate' ? 0.8 : f; c.lineWidth = 5; c.strokeStyle = coul; c.stroke(); c.restore();
+}
+
 // Verre dans son emplacement b, avec son bouton.
 export function verre(c, b, v, t = 0, { choisi = false } = {}) {
   loge(c, b, choisi);
-  const p = plan(b), x = b.x + b.l / 2, y1 = b.y + p.y1, { H, L } = p, d = v.d ?? 99;
+  halo(c, b, v, t);
+  const p = plan(b), x = b.x + b.l / 2 + (urgent(v) ? 1.6 * Math.sin(t * 38) * (1 - v.p / URGENCE) : 0), y1 = b.y + p.y1, { H, L } = p, d = v.d ?? 99;
   const B = p.bouton, bouton = () => boutonVerre(c, b.x + B.x, b.y + B.y, B.l, B.h, v, t);   // dessiné en dernier, devant la vapeur
   if (v.etat === 'vide') { c.globalAlpha = 0.45; gobelet(c, x, y1, L, H, {}, 0); c.globalAlpha = 1; bouton(); return }
   const verse = niveauVerse(v.mix);
   if (v.etat === 'compose') gobelet(c, x, y1, L, H, v.mix, verse);
   else if (v.etat === 'prep') gobelet(c, x, y1, L, H, v.mix, verse + (0.86 - verse) * v.p, { jet: b.y + p.bec + b.h * 0.08 });
-  else if (v.etat === 'pret') { const u = doux((0.45 - v.p) / 0.45); gobelet(c, x, y1, L, H, v.mix, 0.86 + 0.14 * u + (u > 0.6 ? 0.004 * Math.sin(t * 22) : 0), { bombe: u }); vapeur(c, x, y1 - H, L, t) }   // il gonfle jusqu'au bord avant de déborder
+  else if (v.etat === 'pret') { const u = doux((URGENCE - v.p) / URGENCE); gobelet(c, x, y1, L, H, v.mix, 0.86 + 0.14 * u + (u > 0.6 ? 0.004 * Math.sin(t * 22) : 0), { bombe: u }); vapeur(c, x, y1 - H, L, t) }   // il gonfle jusqu'au bord avant de déborder
   else if (v.deborde) { const q = borne(d / DUREE_DEBORDEMENT); gobelet(c, x, y1, L, H, v.mix, 1, { bombe: 1 - 0.5 * q, coule: Math.max(0.01, q), gris: doux((q - 0.55) / 0.45) }) }
   else gobelet(c, x, y1, L, H, v.mix, 0.86, { gris: doux(d / 0.7) });   // mauvais mélange : il s'est rempli comme les autres, et se gâte une fois plein
   etiquette(c, v.mix, x, b.y + p.yr, b.l - 14, p.re);
@@ -242,7 +252,7 @@ export function geometrie(l, h, { vue, nCommandes, nVerres, centre = false }) {
 }
 export const dans = (b, x, y) => !!b && x >= b.x && x <= b.x + b.l && y >= b.y && y <= b.y + b.h;
 
-// etat : { vue, centre, commandes: [mix], machines: { '-1': [verre], '1': [verre] } ou { 0: [verres des deux machines] } si centre, choisi: index | null, voyants: { '-1': n, '1': n }, alertes: { '-1': bool, '1': bool } (un verre vient de déborder de ce côté), t }
+// etat : { vue, centre, commandes: [mix], machines: { '-1': [verre], '1': [verre] } ou { 0: [verres des deux machines] } si centre, choisi: index | null, voyants: { '-1': n, '1': n }, alertes: { '-1': 'vite' | 'deborde' | null, '1': … }, rates: { '-1': bool, '1': bool } (verre débordé à jeter), t }
 export function partie(c, l, h, e) {
   const verres = e.machines[e.vue] || [], geo = geometrie(l, h, { vue: e.vue, centre: e.centre, nCommandes: e.commandes.length, nVerres: verres.length });
   geo.tickets.forEach((b, i) => ticket(c, b, e.commandes[i], i));
@@ -250,12 +260,19 @@ export function partie(c, l, h, e) {
   geo.machines.forEach(m => machine(c, m.x, m.l, m.haut, m.bas));
   geo.verres.forEach((b, i) => verre(c, b, verres[i], e.t, { choisi: e.choisi === i }));
   const cv = verres[e.choisi], modif = cv && (cv.etat === 'vide' || cv.etat === 'compose');
-  geo.ingredients.forEach((b, i) => { const n = modif ? cv.mix[INGREDIENTS[i].id] || 0 : 0, plein = modif && !n && Object.keys(cv.mix).length >= MAX_INGREDIENTS;
+  geo.ingredients.forEach((b, i) => { const n = modif ? cv.mix[INGREDIENTS[i].id] || 0 : 0, plein = modif && !n && dosesDe(cv.mix) >= MAX_DOSES;
     c.globalAlpha = modif && !plein ? 1 : 0.5; touche(c, b, i, n); c.globalAlpha = 1 });
-  geo.onglets.forEach(b => { const ici = b.v === e.vue; c.fillStyle = ici ? '#f3e8d4' : '#2c1c16'; rr(c, b.x, b.y, b.l, b.h, 14); c.fill(); c.lineWidth = 1; c.strokeStyle = 'rgba(255,225,200,.2)'; c.stroke();
-    texte(c, b.v < 0 ? '◀ Machine' : b.v ? 'Machine ▶' : 'Commandes', b.x + b.l / 2, b.y + b.h / 2 + 1, 16, ici ? ENCRE : TXT);
-    const n = b.v ? e.voyants[b.v] : 0; if (n) pastille(c, b.x + (b.v < 0 ? 12 : b.l - 12), b.y + 2, 12 + Math.sin(e.t * 8), n, OK);
-    if (b.v && e.alertes?.[b.v]) pastille(c, b.x + (b.v < 0 ? b.l - 14 : 14), b.y + 2, 13, '✕', ERR) });
+  geo.onglets.forEach(b => {
+    const ici = b.v === e.vue, a = b.v && !ici ? e.alertes[b.v] : null, coul = a === 'deborde' ? ERR : a === 'vite' ? VITE : null;   // une machine qu'on ne voit pas appelle
+    if (coul) {   // l'onglet entier et le bord de l'écran de ce côté
+      const f = a === 'vite' ? 0.45 + 0.55 * battre(e.t) : 1, bord = b.v < 0 ? 0 : l; c.save(); c.globalAlpha = 0.6 * f; c.fillStyle = lin(c, bord, 0, bord ? l - 44 : 44, 0, [0, coul], [1, coul + '00']); c.fillRect(bord ? l - 44 : 0, 0, 44, h); c.restore();
+    }
+    c.fillStyle = ici ? '#f3e8d4' : '#2c1c16'; rr(c, b.x, b.y, b.l, b.h, 14); c.fill(); if (coul) { c.save(); c.globalAlpha = a === 'vite' ? 0.55 + 0.45 * battre(e.t) : 1; c.fillStyle = coul; c.fill(); c.restore() }
+    const n = b.v ? e.voyants[b.v] : 0; c.lineWidth = n && !coul ? 3 : 1; c.strokeStyle = n && !coul ? OK : 'rgba(255,225,200,.2)'; c.stroke();
+    const mot = a === 'deborde' ? 'Débordé' : a === 'vite' ? 'Vite !' : b.v ? 'Machine' : 'Commandes'; texte(c, b.v < 0 ? '◀ ' + mot : b.v ? mot + ' ▶' : mot, b.x + b.l / 2, b.y + b.h / 2 + 1, 16, ici ? ENCRE : coul ? '#0a1322' : TXT, coul ? 700 : 600);
+    if (n) pastille(c, b.x + (b.v < 0 ? 12 : b.l - 12), b.y + 2, 13, n, OK);
+    if (b.v && !ici && e.rates[b.v]) pastille(c, b.x + (b.v < 0 ? b.l - 14 : 14), b.y + 2, 12, '✕', ERR);   // un verre débordé attend d'être jeté
+  });
   return geo;
 }
 
@@ -267,7 +284,7 @@ function perdu(t) { const q = t % 5.5; return q < 2 ? { mix: DEMO, etat: 'pret',
 export function variante(c, l, h, k, t) {
   const b = { x: l * 0.2, y: h * 0.06, l: l * 0.6, h: h * 0.88 }, q = t % 4;
   if (k < 3) return verre(c, b, k === 0 ? cycle(t) : k === 1 ? perdu(t) : q < 2 ? { mix: DEMO, etat: 'prep', p: q / 2 } : { mix: DEMO, etat: 'rate', d: q - 2 }, t);
-  if (k >= 100 && k < 200) return verre(c, b, [{ mix: {}, etat: 'vide' }, { mix: DEMO, etat: 'compose' }, { mix: DEMO, etat: 'prep', p: 0.6 }, { mix: DEMO, etat: 'pret', p: 0.7 }, { mix: DEMO, etat: 'rate', deborde: true }, { mix: DEMO, etat: 'rate' }][k - 100], t);
+  if (k >= 100 && k < 200) return verre(c, b, [{ mix: {}, etat: 'vide' }, { mix: DEMO, etat: 'compose' }, { mix: DEMO, etat: 'prep', p: 0.6 }, { mix: DEMO, etat: 'pret', p: 0.7 }, { mix: DEMO, etat: 'pret', p: 0.2 }, { mix: DEMO, etat: 'rate', deborde: true }, { mix: DEMO, etat: 'rate' }][k - 100], t);
   if (k === 200) { [{ cafe: 1 }, { lait: 2 }, DEMO].forEach((m, i) => ticket(c, { x: l * (0.05 + i * 0.31), y: h * 0.2, l: l * 0.28, h: h * 0.6 }, m, i)); rail(c, { x: l * 0.02, y: h * 0.2 - 11, l: l * 0.96 }); return }
   const g = { x: l * 0.06, y: h * 0.06, l: l * 0.42, h: h * 0.88 };
   if (k === 201) { verre(c, g, { mix: q < 1 ? {} : q < 2 ? { cafe: 1 } : q < 3 ? { cafe: 2 } : DEMO, etat: q < 1 ? 'vide' : 'compose' }, t, { choisi: true });
