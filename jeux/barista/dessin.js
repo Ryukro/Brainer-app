@@ -10,7 +10,7 @@ export const INGREDIENTS = [
   { id: 'cafe', nom: 'Café', c: '#3a1c10', rang: 3 }, { id: 'lait', nom: 'Lait', c: '#ead9c2', rang: 2 }, { id: 'chocolat', nom: 'Chocolat', c: '#5e3019', rang: 1 },
   { id: 'caramel', nom: 'Caramel', c: '#c4741c', rang: 0 }, { id: 'vanille', nom: 'Vanille', c: '#efd58e', rang: 4 }, { id: 'chantilly', nom: 'Chantilly', c: '#fbf5ea', rang: 5 }];
 const PAR_ID = Object.fromEntries(INGREDIENTS.map(i => [i.id, i]));
-const OK = '#5fe0a0', ERR = '#ff6a5a', VITE = '#ffa02e', LANCER = '#ffe3b8', TXT = '#fff4e8', DOUX = '#cdb7a6', ENCRE = '#3a241b';
+const OK = '#5fe0a0', ERR = '#ff6a5a', VITE = '#ffa02e', LANCER = '#ffe3b8', TXT = '#fff4e8', DOUX = '#cdb7a6';
 export const COULEURS = { jeu: '#ff8080', onacc: '#0a1322', police: 'Fredoka,system-ui,sans-serif' };
 
 export const URGENCE = 0.45;   // part du délai où un verre prêt devient pressant : il gonfle, tout passe à l'orange
@@ -82,12 +82,12 @@ export function fond(c, l, h) {   // un café le soir : lampes floues, comptoir 
   c.drawImage(k, 0, 0, l, h);
 }
 
-export function ticket(c, b, mix, i = 0) {   // papier de caisse, haut glissé sous le rail, à peine de travers
+export function ticket(c, b, mix, i = 0, deroule = 1) {   // papier de caisse, haut glissé sous le rail, à peine de travers
   const k = image(`papier-${Math.round(b.l)}-${Math.round(b.h)}`, b.l + 24, b.h + 24, g => {
     g.translate(12, 10); g.beginPath(); g.moveTo(0, 0); g.lineTo(b.l, 0); g.lineTo(b.l, b.h - 3); const n = Math.round(b.l / 7); for (let j = 1; j <= n; j++) g.lineTo(b.l * (1 - j / n), b.h - (j % 2 ? 0 : 3)); g.closePath();
     g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 24; g.shadowOffsetY = 12; g.fillStyle = lin(g, 0, 0, b.l * 0.3, b.h, [0, '#fbf4e6'], [0.6, '#f3e8d4'], [1, '#e4d4ba']); g.fill(); g.shadowColor = 'transparent';
     g.fillStyle = lin(g, 0, 0, 0, 16, [0, 'rgba(60,35,20,.45)'], [1, 'rgba(60,35,20,0)']); g.fillRect(0, 0, b.l, 16) });
-  c.save(); c.translate(b.x + b.l / 2, b.y); c.rotate((hasardFixe(i + 3) - 0.5) * 0.03); c.translate(-b.l / 2, 0); c.drawImage(k, -12, -10, b.l + 24, b.h + 24);
+  c.save(); c.translate(b.x + b.l / 2, b.y); c.rotate((hasardFixe(i + 3) - 0.5) * 0.03); c.scale(1, Math.max(0.05, deroule)); c.translate(-b.l / 2, 0); c.drawImage(k, -12, -10, b.l + 24, b.h + 24);
   const n = Object.keys(mix).length; recette(c, mix, b.l / 2, b.h / 2 + 5, Math.min(29, b.l / 4.9, (b.h - 26) / (n * 2.35))); c.restore();
 }
 
@@ -107,20 +107,21 @@ function machine(c, x, l, haut, y1) {   // carrosserie émaillée, bandeau chrom
   c.drawImage(k, x, haut, l, bas + 16);
 }
 
-// Places dans un emplacement, de haut en bas : le bouton, le bec, le verre sur sa grille, la recette.
+// Places dans un emplacement, de haut en bas : le cadran, le bec, le verre sur sa grille, la recette.
 function plan(b) {
-  const hb = Math.max(42, Math.min(56, b.h * 0.2)), bec = hb + 10, re = Math.min(13, b.h * 0.055), y1 = b.h - 2 * re - 14, H = Math.min(y1 - bec - b.h * 0.12, b.l * 0.86);
-  return { bouton: { x: 7, y: 7, l: b.l - 14, h: hb }, bec, y1, H, L: H * 0.74, re, yr: b.h - re - 5 };
+  const R = Math.max(21, Math.min(34, b.l * 0.29, b.h * 0.14)), bec = 2 * R + 14, re = Math.min(13, b.h * 0.055), y1 = b.h - 2 * re - 14, H = Math.min(y1 - bec - b.h * 0.12, b.l * 0.86);
+  return { R, bec, y1, H, L: H * 0.74, re, yr: b.h - re - 5 };
 }
 
-function loge(c, b, choisi) {   // emplacement en creux, avec son bec et sa grille
-  const k = image(`loge-${Math.round(b.l)}-${Math.round(b.h)}-${choisi}`, b.l, b.h, g => {
-    const x = b.l / 2, { y1, bec } = plan(b), y = y1 + 3; rr(g, 1.5, 1.5, b.l - 3, b.h - 3, 14); g.fillStyle = choisi ? lin(g, 0, 0, 0, b.h, [0, '#3b2a22'], [0.6, '#7a5638'], [1, '#3a251a']) : lin(g, 0, 0, 0, b.h, [0, '#120b09'], [0.6, '#33231d'], [1, '#1a100d']); g.fill();
-    g.save(); g.clip(); g.fillStyle = rad(g, x, y - b.h * 0.2, b.l * 0.62, [0, choisi ? 'rgba(255,215,150,.42)' : 'rgba(255,190,130,.13)'], [1, 'rgba(255,190,130,0)']); g.fillRect(0, 0, b.l, b.h);
-    const acier = (x0, x1) => lin(g, x0, 0, x1, 0, [0, '#4b4744'], [0.3, '#f1ece6'], [0.55, '#a29b95'], [1, '#3a3634']);
-    g.fillStyle = acier(x - b.l * 0.2, x + b.l * 0.2); rr(g, x - b.l * 0.2, bec, b.l * 0.4, b.h * 0.04, 4); g.fill(); g.fillStyle = acier(x - 7, x + 7); rr(g, x - 6, bec + b.h * 0.035, 12, b.h * 0.045, 3); g.fill();
-    g.fillStyle = lin(g, 0, y - 2, 0, y + 9, [0, '#d9d3cd'], [0.35, '#8b847e'], [1, '#2b2624']); rr(g, b.l * 0.1, y - 1, b.l * 0.8, 8, 3); g.fill(); g.fillStyle = 'rgba(20,14,12,.6)'; for (let i = b.l * 0.16; i < b.l * 0.84; i += 7) g.fillRect(i, y + 1.5, 3.5, 3); g.restore();
-    rr(g, 1.5, 1.5, b.l - 3, b.h - 3, 14); g.lineWidth = choisi ? 3 : 1.5; g.strokeStyle = choisi ? '#ffe3b8' : 'rgba(225,205,195,.35)'; g.stroke() });
+function etagere(c, b, choisi) {   // les places d'une rangée se touchent ; bandeau des cadrans, puis niche éclairée et tablette d'un seul tenant
+  const k = image(`etagere-${Math.round(b.l)}-${Math.round(b.h)}-${choisi}`, b.l, b.h, g => {
+    const x = b.l / 2, { y1, bec } = plan(b), y = y1 + 3, acier = (x0, x1) => lin(g, x0, 0, x1, 0, [0, '#4b4744'], [0.3, '#f1ece6'], [0.55, '#a29b95'], [1, '#3a3634']);
+    g.fillStyle = lin(g, 0, bec - 4, 0, b.h, [0, '#0f0807'], [0.5, '#2e1f19'], [1, '#1a100d']); g.fillRect(0, bec - 4, b.l + 1, b.h - bec + 4);
+    g.fillStyle = lin(g, 0, 0, 0, bec - 4, [0, '#4a1113'], [0.12, '#5f171a'], [1, '#350a0c']); g.fillRect(0, 0, b.l + 1, bec - 4); g.fillStyle = 'rgba(255,200,185,.22)'; g.fillRect(0, bec - 5, b.l + 1, 1);
+    if (choisi) { g.fillStyle = lin(g, 0, bec, 0, y, [0, 'rgba(255,226,175,.62)'], [1, 'rgba(255,205,135,.16)']); g.beginPath(); g.moveTo(x - b.l * 0.14, bec); g.lineTo(x + b.l * 0.14, bec); g.lineTo(x + b.l * 0.47, y); g.lineTo(x - b.l * 0.47, y); g.closePath(); g.fill() }
+    g.fillStyle = acier(x - b.l * 0.22, x + b.l * 0.22); rr(g, x - b.l * 0.22, bec - 4, b.l * 0.44, b.h * 0.045, 4); g.fill(); g.fillStyle = acier(x - 7, x + 7); rr(g, x - 6, bec - 4 + b.h * 0.04, 12, b.h * 0.045, 3); g.fill();
+    g.fillStyle = lin(g, 0, y - 1, 0, y + 9, [0, '#e2dcd6'], [0.35, '#8b847e'], [1, '#2b2624']); g.fillRect(0, y - 1, b.l + 1, 8);
+    if (choisi) { g.fillStyle = '#ffe3b8'; rr(g, b.l * 0.12, y + 0.5, b.l * 0.76, 5, 2.5); g.fill() } });
   c.drawImage(k, b.x, b.y, b.l, b.h);
 }
 
@@ -169,26 +170,24 @@ function pastille(c, x, y, r, signe, coul) {
   c.beginPath(); c.arc(x, y + 1.5, r + 1, 0, 7); c.fillStyle = 'rgba(0,0,0,.4)'; c.fill(); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = coul; c.fill(); texte(c, signe, x, y + 1, r * 1.35, '#0a1322', 700);
 }
 
-// Bouton d'un verre, au-dessus de lui : ▶ lancer, contour qui se remplit (préparation), ✓ servir et contour qui se vide, corbeille pour jeter.
-function boutonVerre(c, x, y, l, h, v, t) {
-  const e = v.etat, actif = e === 'compose' || e === 'pret' || e === 'rate', vite = urgent(v), coul = vite ? VITE : e === 'pret' ? OK : e === 'rate' ? ERR : LANCER, presse = vite ? 1 + 0.03 * Math.sin(t * 11) : 1, r = 13, k = 2.5;
-  c.save(); c.translate(x + l / 2, y + h / 2); c.scale(presse, presse);
-  const w = l / 2 - k, q = h / 2 - k;   // contour, parcouru depuis le milieu du haut dans le sens des aiguilles
-  const tour = () => { c.beginPath(); c.moveTo(0, -q); c.arcTo(w, -q, w, q, r); c.arcTo(w, q, -w, q, r); c.arcTo(-w, q, -w, -q, r); c.arcTo(-w, -q, 0, -q, r); c.closePath() };
-  rr(c, -l / 2, -h / 2 + 2, l, h, r + k); c.fillStyle = 'rgba(0,0,0,.45)'; c.fill();
-  c.lineWidth = 5; tour(); c.strokeStyle = '#1c110d'; c.stroke();
-  const part = e === 'prep' || e === 'pret' ? v.p : actif ? 1 : 0, long = 4 * (w + q) - 8 * r + 2 * Math.PI * r;
-  if (part > 0) { tour(); if (part < 1) c.setLineDash([long * part, long]); c.strokeStyle = e === 'prep' ? '#ffd9a0' : coul; c.stroke(); c.setLineDash([]) }
-  rr(c, -l / 2 + 7, -h / 2 + 7, l - 14, h - 14, r - 4); c.fillStyle = actif ? coul : '#3d2a22'; c.fill();
-  const signe = actif ? '#0a1322' : DOUX, mot = l >= 98 ? { compose: 'Lancer', pret: vite ? 'Vite !' : 'Servir', rate: 'Jeter' }[e] : '';   // le mot s'ajoute au signe quand il tient
-  if (mot) { c.font = `600 16px ${COULEURS.police}`; const m = c.measureText(mot).width; texte(c, mot, 11, 1, 16, signe); c.translate(-m / 2 - 3, 0) }
+function dessinerSigne(c, e, signe) {   // +, ▶, …, ✓ ou corbeille, centré sur l'origine
   c.fillStyle = c.strokeStyle = signe; c.lineCap = c.lineJoin = 'round'; c.lineWidth = 3; c.beginPath();
   if (e === 'vide') { c.moveTo(-7, 0); c.lineTo(7, 0); c.moveTo(0, -7); c.lineTo(0, 7); c.stroke() }
   else if (e === 'compose') { c.moveTo(-4.5, -7); c.lineTo(7.5, 0); c.lineTo(-4.5, 7); c.closePath(); c.fill(); c.lineWidth = 2; c.stroke() }
   else if (e === 'prep') { for (const d of [-8, 0, 8]) { c.moveTo(d + 2.2, 0); c.arc(d, 0, 2.2, 0, 7) } c.fill() }
   else if (e === 'pret') { c.lineWidth = 3.5; c.moveTo(-7, 0.5); c.lineTo(-2, 5.5); c.lineTo(7.5, -5); c.stroke() }
   else { c.lineWidth = 2.2; c.moveTo(-7.5, -5); c.lineTo(7.5, -5); c.moveTo(-2.5, -5); c.lineTo(-2.5, -8); c.lineTo(2.5, -8); c.lineTo(2.5, -5); c.moveTo(-5.8, -5); c.lineTo(-4.8, 8); c.lineTo(4.8, 8); c.lineTo(5.8, -5); c.moveTo(-1.8, -1); c.lineTo(-1.6, 4.5); c.moveTo(1.8, -1); c.lineTo(1.6, 4.5); c.stroke() }
-  c.restore();
+}
+
+// Cadran d'un verre, au-dessus de lui : + libre, ▶ lancer, … et anneau qui se remplit (préparation), ✓ servir et anneau qui se vide, corbeille pour jeter.
+function cadran(c, x, y, R, v, t) {
+  const e = v.etat, actif = e === 'compose' || e === 'pret' || e === 'rate', vite = urgent(v), coul = vite ? VITE : e === 'pret' ? OK : e === 'rate' ? ERR : LANCER, k = vite ? 1 + 0.06 * Math.sin(t * 11) : 1;
+  c.save(); c.translate(x, y); c.scale(k * R / 30, k * R / 30);
+  c.beginPath(); c.arc(0, 2, 30, 0, 7); c.fillStyle = 'rgba(0,0,0,.5)'; c.fill(); c.beginPath(); c.arc(0, 0, 30, 0, 7); c.fillStyle = lin(c, -20, -26, 20, 26, [0, '#f3efea'], [0.45, '#8d8781'], [1, '#4a4542']); c.fill();
+  c.beginPath(); c.arc(0, 0, 27, 0, 7); c.fillStyle = '#1c110d'; c.fill();
+  const part = e === 'prep' || e === 'pret' ? v.p : actif ? 1 : 0;
+  if (part > 0) { c.beginPath(); c.arc(0, 0, 23.5, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * part); c.lineWidth = 6; c.strokeStyle = e === 'prep' ? '#ffd9a0' : coul; c.stroke() }
+  c.beginPath(); c.arc(0, 0, 18.5, 0, 7); c.fillStyle = actif ? coul : '#3d2a22'; c.fill(); c.scale(1.15, 1.15); dessinerSigne(c, e, actif ? '#0a1322' : DOUX); c.restore();
 }
 
 const niveauVerse = mix => Math.min(0.4, 0.07 * Object.values(mix).reduce((s, n) => s + n, 0));
@@ -200,12 +199,12 @@ function halo(c, b, v, t) {
   c.globalAlpha = (vite ? 0.34 : v.etat === 'pret' ? 0.2 : 0.22) * f; c.fillStyle = coul; c.fill(); c.globalAlpha = v.etat === 'rate' ? 0.8 : f; c.lineWidth = 5; c.strokeStyle = coul; c.stroke(); c.restore();
 }
 
-// Verre dans son emplacement b, avec son bouton.
-export function verre(c, b, v, t = 0, { choisi = false } = {}) {
-  loge(c, b, choisi);
+// Verre dans son emplacement b, avec son cadran.
+export function verre(c, b, v, t = 0, { choisi = false, jeter = false } = {}) {
+  etagere(c, b, choisi);
   halo(c, b, v, t);
   const p = plan(b), x = b.x + b.l / 2 + (urgent(v) ? 1.6 * Math.sin(t * 38) * (1 - v.p / URGENCE) : 0), y1 = b.y + p.y1, { H, L } = p, d = v.d ?? 99;
-  const B = p.bouton, bouton = () => boutonVerre(c, b.x + B.x, b.y + B.y, B.l, B.h, v, t);   // dessiné en dernier, devant la vapeur
+  const bouton = () => cadran(c, b.x + b.l / 2, b.y + 4 + p.R, p.R, v, t);   // dessiné en dernier, devant la vapeur
   if (v.etat === 'vide') { c.globalAlpha = 0.45; gobelet(c, x, y1, L, H, {}, 0); c.globalAlpha = 1; bouton(); return }
   const verse = niveauVerse(v.mix);
   if (v.etat === 'compose') gobelet(c, x, y1, L, H, v.mix, verse);
@@ -215,68 +214,81 @@ export function verre(c, b, v, t = 0, { choisi = false } = {}) {
   else gobelet(c, x, y1, L, H, v.mix, 0.86, { gris: doux(d / 0.7) });   // mauvais mélange : il s'est rempli comme les autres, et se gâte une fois plein
   etiquette(c, v.mix, x, b.y + p.yr, b.l - 14, p.re);
   bouton();
+  if (jeter) {   // premier toucher sur un verre en route ; un second le jette
+    c.save(); c.fillStyle = 'rgba(16,8,5,.72)'; c.fillRect(b.x + 2, b.y + p.bec, b.l - 4, b.h - p.bec - 2); c.translate(x, b.y + (p.bec + b.h) / 2 - 12); c.beginPath(); c.arc(0, 0, 25, 0, 7); c.fillStyle = ERR; c.fill(); c.save(); c.scale(1.5, 1.5); dessinerSigne(c, 'rate', '#0a1322'); c.restore(); texte(c, 'Jeter ?', 0, 42, 17, TXT, 700, b.l - 10); c.restore();
+  }
 }
 
 function touche(c, b, i, n) {   // bouton d'un ingrédient ; n : 0, 1 ou 2 doses
   const { id, nom } = INGREDIENTS[i];
   c.drawImage(image(`touche-${Math.round(b.l)}-${Math.round(b.h)}`, b.l, b.h + 6, g => { g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 8; g.shadowOffsetY = 7; rr(g, 1, 1, b.l - 2, b.h - 2, 14); g.fillStyle = lin(g, 0, 0, 0, b.h, [0, '#5d4338'], [0.12, '#4a332a'], [1, '#35231c']); g.fill(); g.shadowColor = 'transparent'; g.strokeStyle = 'rgba(255,225,200,.22)'; g.stroke() }), b.x, b.y, b.l, b.h + 6);
   if (n) { rr(c, b.x + 1, b.y + 1, b.l - 2, b.h - 2, 14); c.fillStyle = 'rgba(255,215,160,.16)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffe3b8'; c.stroke() }
-  icone(c, id, b.x + b.l / 2, b.y + b.h * 0.37, b.h * 0.3); texte(c, nom, b.x + b.l / 2, b.y + b.h - 11, 13, TXT, 500);
-  if (n) texte(c, '×' + n, b.x + b.l - 18, b.y + 16, 18, TXT, 700);
+  const r = Math.min(b.h * 0.3, b.l * 0.36, (b.h - 20) / 2); icone(c, id, b.x + b.l / 2, b.y + Math.min(b.h * 0.42, b.h - 17 - r), r); texte(c, nom, b.x + b.l / 2, b.y + b.h - 11, 13, TXT, 500, b.l - 6);
+  if (n) pastille(c, b.x + b.l - 8, b.y + 6, 12, '×' + n, LANCER);
 }
 
 // Boîtes tactiles de l'écran `vue` (-1 machine gauche, 0 commandes, 1 machine droite).
-// `centre` : les deux machines sont sous les commandes, sur un seul écran, sans onglets (bas niveaux) ; `nVerres` : verres affichés, pour les deux.
+// `centre` : les deux machines sont sous les commandes, sur un seul écran, sans flèches (bas niveaux) ; `nVerres` : verres affichés, pour les deux.
+// `onglets` : les flèches ; `verres` : les emplacements dessinés ; `zones` : leurs deux boîtes tactiles, le cadran et le verre, à 8 px de celles des places voisines.
 export function geometrie(l, h, { vue, nCommandes, nVerres, centre = false }) {
-  const m = 10, g = 8, bas = centre ? h - 10 : h - 74, G = { onglets: [], rails: [], tickets: [], verres: [], ingredients: [], machines: [] };
-  if (!centre) G.onglets = [-1, 0, 1].map((v, i) => ({ v, x: m + i * ((l - 2 * m - 2 * g) / 3 + g), y: h - 64, l: (l - 2 * m - 2 * g) / 3, h: 54 }));
-  const grille = (n, cols, y, hz, hMax, lMax = 1e9, x = m, larg = l - 2 * m) => {
-    const rangs = Math.ceil(n / cols), L = Math.min(lMax, (larg - (cols - 1) * g) / cols), H = Math.min(hMax, L * 2.6, (hz - (rangs - 1) * g) / rangs);
-    const x0 = x + (larg - cols * L - (cols - 1) * g) / 2, y0 = y + (hz - rangs * H - (rangs - 1) * g) / 2;
-    return Array.from({ length: n }, (_, i) => ({ x: x0 + (i % cols) * (L + g), y: y0 + Math.floor(i / cols) * (H + g), l: L, h: H }));
+  const m = 10, g = 8, bas = h - 10, G = { onglets: [], rails: [], tickets: [], verres: [], ingredients: [], machines: [] };
+  const LF = 48, HF = 132;   // flèches sur les côtés, à hauteur de pouce : vers les machines, ou de retour vers les commandes
+  const hi = Math.min(72, h * 0.11), yi = bas - hi, yf = yi - HF - 14;
+  if (!centre) G.onglets = vue === 0 ? [{ v: -1, x: 0, y: yf, l: LF, h: HF }, { v: 1, x: l - LF, y: yf, l: LF, h: HF }] : [{ v: 0, x: vue > 0 ? 0 : l - LF, y: yf, l: LF, h: HF }];
+  const grille = (n, cols, y, hz, hMax, lMax = 1e9, x = m, larg = l - 2 * m, gx = g) => {
+    const rangs = Math.ceil(n / cols), L = Math.min(lMax, (larg - (cols - 1) * gx) / cols), H = Math.min(hMax, L * 2.6, (hz - (rangs - 1) * g) / rangs);
+    const x0 = x + (larg - cols * L - (cols - 1) * gx) / 2, y0 = y + (hz - rangs * H - (rangs - 1) * g) / 2;
+    return Array.from({ length: n }, (_, i) => ({ x: x0 + (i % cols) * (L + gx), y: y0 + Math.floor(i / cols) * (H + g), l: L, h: H }));
   };
   let haut = 4;
   if (centre || vue === 0) {   // tickets sous leurs rails : rangées de 3, basses quand les machines sont dessous
-    const cols = 3, rangs = Math.ceil(nCommandes / cols), L = (l - 2 * m - (cols - 1) * g) / cols, pas = centre ? Math.min(100, h * 0.145) : Math.min(200, (bas - 8) / rangs), y0 = centre ? 6 : 8 + Math.max(0, bas - 8 - rangs * pas) / 2;
+    const cols = !centre && nCommandes > 9 ? 4 : 3, fin = centre ? bas - 8 : yf - 8, rangs = Math.ceil(nCommandes / cols), L = (l - 2 * m - (cols - 1) * g) / cols, pas = centre ? Math.min(100, h * 0.145) : Math.min(200, fin / rangs), y0 = centre ? 6 : 8 + Math.max(0, fin - rangs * pas) / 2;
     for (let r = 0; r < rangs; r++) G.rails.push({ x: 4, y: y0 + r * pas, l: l - 8 });
     G.tickets = Array.from({ length: nCommandes }, (_, i) => ({ x: m + (i % cols) * (L + g), y: y0 + Math.floor(i / cols) * pas + 11, l: L, h: pas - 21 }));
     if (!centre) return G;
     haut = y0 + rangs * pas + 2;
   }
-  const hi = Math.min(64, h * 0.1), yi = bas - 2 * hi - g;
-  G.ingredients = grille(6, 3, yi, 2 * hi + g, hi);
+  G.ingredients = grille(6, 6, yi, hi, hi, 1e9, 6, l - 12, 5);
   const yv = haut + 8, hv = yi - 18 - haut - 8;
-  if (centre) { const q = l / 2, n = nVerres / 2; G.machines = [0, 1].map(i => ({ x: i * q, l: q, haut, bas: yi - 10 })); G.verres = [0, 1].flatMap(i => grille(n, Math.min(2, n), yv, hv, 340, 150, i * q + 9, q - 18)) }
-  else { G.machines = [{ x: 0, l, haut, bas: yi - 10 }]; G.verres = grille(nVerres, nVerres === 4 ? 2 : Math.min(3, nVerres), yv, hv, 340, 215) }
+  if (centre) { const q = l / 2, n = nVerres / 2; G.machines = [0, 1].map(i => ({ x: i * q, l: q, haut, bas: yi - 10 })); G.verres = [0, 1].flatMap(i => grille(n, hv > 330 ? 1 : Math.min(2, n), yv, hv, 340, 150, i * q + 9, q - 18, 0)) }
+  else { const x = vue > 0 ? LF + 4 : 0, L = l - LF - 4; G.machines = [{ x, l: L, haut, bas: yi - 10 }]; G.verres = grille(nVerres, nVerres === 4 ? 2 : Math.min(3, nVerres), yv, hv, 340, 215, x + 9, L - 18, 0) }
+  G.zones = G.verres.map(b => { const hc = plan(b).bec, x = b.x + 4, L = b.l - 8; return { cadran: { x, y: b.y, l: L, h: hc }, verre: { x, y: b.y + hc, l: L, h: b.h - hc } } });
   return G;
 }
 export const dans = (b, x, y) => !!b && x >= b.x && x <= b.x + b.l && y >= b.y && y <= b.y + b.h;
 
-// etat : { vue, centre, commandes: [mix], machines: { '-1': [verre], '1': [verre] } ou { 0: [verres des deux machines] } si centre, choisi: index | null, voyants: { '-1': n, '1': n }, alertes: { '-1': 'vite' | 'deborde' | null, '1': … }, rates: { '-1': bool, '1': bool } (verre débordé à jeter), t }
+// Une commande qui arrive se déroule sous le rail (0 à 1).
+const vues = new WeakMap();
+function arrivee(mix, t) { if (!vues.has(mix) || vues.get(mix) > t) vues.set(mix, t); return doux((t - vues.get(mix)) / 0.35) }
+// Flèche sur le côté : l'écran où elle mène, les verres prêts là-bas et l'alerte. Depuis une machine, celle du retour porte l'alerte de l'autre machine.
+function fleche(c, l, h, b, e) {
+  const g = b.x === 0, m = b.v || -e.vue, a = e.alertes[m], coul = a === 'deborde' ? ERR : a === 'vite' ? VITE : null, f = a === 'vite' ? 0.45 + 0.55 * battre(e.t) : 1, x = b.x + b.l / 2, n = e.voyants[m];
+  if (coul) { const bord = g ? 0 : l; c.save(); c.globalAlpha = 0.6 * f; c.fillStyle = lin(c, bord, 0, g ? 40 : l - 40, 0, [0, coul], [1, coul + '00']); c.fillRect(g ? 0 : l - 40, 0, 40, h); c.restore() }
+  c.beginPath(); c.roundRect(b.x, b.y, b.l, b.h, g ? [0, 16, 16, 0] : [16, 0, 0, 16]); c.fillStyle = '#2c1c16'; c.fill(); c.lineWidth = n && !coul ? 3 : 1.5; c.strokeStyle = n && !coul ? OK : 'rgba(255,225,200,.35)'; c.stroke();
+  if (coul) { c.save(); c.globalAlpha = a === 'vite' ? 0.55 + 0.45 * battre(e.t) : 1; c.fillStyle = coul; c.fill(); c.restore() }
+  const enc = coul ? '#0a1322' : TXT; if (coul) texte(c, a === 'vite' ? 'Vite !' : 'Perdu', x, b.y + 16, 14, enc, 700, b.l - 4);
+  if (b.v) gobelet(c, x, b.y + 62, 25, 33, { cafe: 1, lait: 1 }, 0.7);
+  else { c.fillStyle = '#f3e8d4'; rr(c, x - 12, b.y + 30, 24, 33, 3); c.fill(); c.fillStyle = '#b9b3ad'; rr(c, x - 16, b.y + 27, 32, 6, 2); c.fill(); c.fillStyle = '#a5846c'; for (const d of [42, 49, 56]) c.fillRect(x - 7, b.y + d, 14, 2.5) }
+  c.fillStyle = enc; c.beginPath(); const s = g ? -1 : 1; c.moveTo(x + 11 * s, b.y + 100); c.lineTo(x - 8 * s, b.y + 85); c.lineTo(x - 8 * s, b.y + 115); c.closePath(); c.fill();
+  if (n) pastille(c, x, b.y - 10, 13, n, OK);
+  if (e.rates[m]) pastille(c, g ? b.x + b.l - 4 : b.x + 4, b.y + b.h - 6, 12, '✕', ERR);
+}
+
+// etat : { vue, centre, commandes: [mix], machines: { '-1': [verre], '1': [verre] } ou { 0: [verres des deux machines] } si centre, choisi: index | null, aJeter: index | null (un second toucher le jette), voyants: { '-1': n, '1': n }, alertes: { '-1': 'vite' | 'deborde' | null, '1': … }, rates: { '-1': bool, '1': bool } (verre débordé à jeter), t }
 export function partie(c, l, h, e) {
   const verres = e.machines[e.vue] || [], geo = geometrie(l, h, { vue: e.vue, centre: e.centre, nCommandes: e.commandes.length, nVerres: verres.length });
-  geo.tickets.forEach((b, i) => ticket(c, b, e.commandes[i], i));
+  geo.tickets.forEach((b, i) => ticket(c, b, e.commandes[i], i, arrivee(e.commandes[i], e.t)));
   geo.rails.forEach(r => rail(c, r));
   geo.machines.forEach(m => machine(c, m.x, m.l, m.haut, m.bas));
-  geo.verres.forEach((b, i) => verre(c, b, verres[i], e.t, { choisi: e.choisi === i }));
+  geo.verres.forEach((b, i) => verre(c, b, verres[i], e.t, { choisi: e.choisi === i, jeter: e.aJeter === i }));
   const cv = verres[e.choisi], modif = cv && (cv.etat === 'vide' || cv.etat === 'compose');
   geo.ingredients.forEach((b, i) => { const n = modif ? cv.mix[INGREDIENTS[i].id] || 0 : 0, plein = modif && !n && dosesDe(cv.mix) >= MAX_DOSES;
     c.globalAlpha = modif && !plein ? 1 : 0.5; touche(c, b, i, n); c.globalAlpha = 1 });
-  geo.onglets.forEach(b => {
-    const ici = b.v === e.vue, a = b.v && !ici ? e.alertes[b.v] : null, coul = a === 'deborde' ? ERR : a === 'vite' ? VITE : null;   // une machine qu'on ne voit pas appelle
-    if (coul) {   // l'onglet entier et le bord de l'écran de ce côté
-      const f = a === 'vite' ? 0.45 + 0.55 * battre(e.t) : 1, bord = b.v < 0 ? 0 : l; c.save(); c.globalAlpha = 0.6 * f; c.fillStyle = lin(c, bord, 0, bord ? l - 44 : 44, 0, [0, coul], [1, coul + '00']); c.fillRect(bord ? l - 44 : 0, 0, 44, h); c.restore();
-    }
-    c.fillStyle = ici ? '#f3e8d4' : '#2c1c16'; rr(c, b.x, b.y, b.l, b.h, 14); c.fill(); if (coul) { c.save(); c.globalAlpha = a === 'vite' ? 0.55 + 0.45 * battre(e.t) : 1; c.fillStyle = coul; c.fill(); c.restore() }
-    const n = b.v ? e.voyants[b.v] : 0; c.lineWidth = n && !coul ? 3 : 1; c.strokeStyle = n && !coul ? OK : 'rgba(255,225,200,.2)'; c.stroke();
-    const mot = a === 'deborde' ? 'Débordé' : a === 'vite' ? 'Vite !' : b.v ? 'Machine' : 'Commandes'; texte(c, b.v < 0 ? '◀ ' + mot : b.v ? mot + ' ▶' : mot, b.x + b.l / 2, b.y + b.h / 2 + 1, 16, ici ? ENCRE : coul ? '#0a1322' : TXT, coul ? 700 : 600);
-    if (n) pastille(c, b.x + (b.v < 0 ? 12 : b.l - 12), b.y + 2, 13, n, OK);
-    if (b.v && !ici && e.rates[b.v]) pastille(c, b.x + (b.v < 0 ? b.l - 14 : 14), b.y + 2, 12, '✕', ERR);   // un verre débordé attend d'être jeté
-  });
+  geo.onglets.forEach(b => fleche(c, l, h, b, e));
   return geo;
 }
 
-const DEMO = { cafe: 2, lait: 1 };
+const DEMO = { cafe: 1, lait: 1 };
 function cycle(t) { const q = t % 5; return q < 3 ? { mix: DEMO, etat: 'prep', p: q / 3 } : { mix: DEMO, etat: 'pret', p: 1 - (q - 3) / 4 } }
 function perdu(t) { const q = t % 5.5; return q < 2 ? { mix: DEMO, etat: 'pret', p: 0.5 * (1 - q / 2) } : { mix: DEMO, etat: 'rate', deborde: true, d: q - 2 } }
 
@@ -287,8 +299,8 @@ export function variante(c, l, h, k, t) {
   if (k >= 100 && k < 200) return verre(c, b, [{ mix: {}, etat: 'vide' }, { mix: DEMO, etat: 'compose' }, { mix: DEMO, etat: 'prep', p: 0.6 }, { mix: DEMO, etat: 'pret', p: 0.7 }, { mix: DEMO, etat: 'pret', p: 0.2 }, { mix: DEMO, etat: 'rate', deborde: true }, { mix: DEMO, etat: 'rate' }][k - 100], t);
   if (k === 200) { [{ cafe: 1 }, { lait: 2 }, DEMO].forEach((m, i) => ticket(c, { x: l * (0.05 + i * 0.31), y: h * 0.2, l: l * 0.28, h: h * 0.6 }, m, i)); rail(c, { x: l * 0.02, y: h * 0.2 - 11, l: l * 0.96 }); return }
   const g = { x: l * 0.06, y: h * 0.06, l: l * 0.42, h: h * 0.88 };
-  if (k === 201) { verre(c, g, { mix: q < 1 ? {} : q < 2 ? { cafe: 1 } : q < 3 ? { cafe: 2 } : DEMO, etat: q < 1 ? 'vide' : 'compose' }, t, { choisi: true });
-    [0, 1].forEach(i => touche(c, { x: l * 0.56, y: h * (0.17 + i * 0.36), l: l * 0.36, h: h * 0.3 }, i, i ? +(q >= 3) : Math.min(2, Math.floor(q)))); return }
+  if (k === 201) { verre(c, g, { mix: q < 1 ? {} : q < 2 ? { cafe: 1 } : { cafe: 2 }, etat: q < 1 ? 'vide' : 'compose' }, t, { choisi: true });
+    [0, 1].forEach(i => touche(c, { x: l * 0.56, y: h * (0.17 + i * 0.36), l: l * 0.36, h: h * 0.3 }, i, i ? 0 : Math.min(2, Math.floor(q)))); return }
   verre(c, g, { mix: DEMO, etat: 'pret', p: 0.8 }, t);
   verre(c, { ...g, x: l * 0.52 }, perdu(t), t);
 }
@@ -296,7 +308,7 @@ export function variante(c, l, h, k, t) {
 // Tuile du hub (102 × 84) : un verre se remplit, puis fume.
 export function vignette(c, l, h, t) {
   fond(c, l, h); const p = Math.min(1, (t % 3.6) / 2.2), H = h * 0.6, y1 = h * 0.86;
-  gobelet(c, l / 2, y1, H * 0.78, H, { cafe: 2, lait: 1, caramel: 1 }, 0.08 + 0.84 * p, { jet: p < 1 ? -2 : 0 });
+  gobelet(c, l / 2, y1, H * 0.78, H, { cafe: 1, lait: 1 }, 0.08 + 0.84 * p, { jet: p < 1 ? -2 : 0 });
   if (p === 1) { vapeur(c, l / 2, y1 - H, H * 0.78, t); pastille(c, l / 2 + H * 0.5, y1 - H + 3, 9, '✓', OK) }
 }
 
@@ -313,7 +325,7 @@ export function annonce(c, l, h, titre, sous = '', a = 1) {
 }
 
 // Menus : trois verres sur le comptoir, qui se remplissent tour à tour puis fument.
-const MENU = [{ cafe: 2, lait: 1 }, { chocolat: 1, lait: 2, chantilly: 1 }, { caramel: 1, cafe: 1, vanille: 1 }];
+const MENU = [{ cafe: 1, lait: 1 }, { chocolat: 1, chantilly: 1 }, { caramel: 1, cafe: 1 }];
 export function decor(c, l, h, t) {
   fond(c, l, h); const L = Math.min(l * 0.2, h * 0.3), H = L / 0.74, y = h * 0.83;
   MENU.forEach((mix, i) => { const x = l * (0.22 + i * 0.28), q = ((t + 9 - i * 3) % 9) / 9, p = borne(q / 0.35), fin = doux((q - 0.92) / 0.08);

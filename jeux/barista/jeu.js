@@ -7,9 +7,9 @@ import { preparer, pointeur, charte } from '../../app/commun/canvas.js';   // br
 import { horloge } from '../../app/commun/horloge.js';
 import { niveauxEssai } from '../../app/commun/essai.js';
 
-const VERSION = '0.1.1';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.1.2';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const COULEUR = { nuit: '#ff8080', jour: '#b3262a', contraste: '#ff7f7f' };
-const PRET = 1.2, BANNIERE = 1.5, DEPLACEMENT = 2.2, RETOUR = 0.9, ALERTE = 3;   // s : « Prêt ? » ; annonce de niveau ; la même quand les machines changent de place (jeu arrêté) ; texte d'un retour ; « Débordé » sur l'onglet
+const PRET = 1.2, BANNIERE = 1.5, DEPLACEMENT = 2.2, RETOUR = 0.9, ALERTE = 3, CONFIRMER = 1.5;   // s : « Prêt ? » ; annonce de niveau ; la même quand les machines changent de place (jeu arrêté) ; texte d'un retour ; « Débordé » sur l'onglet ; attente du second toucher pour jeter
 
 // Dessin animé dans une toile du cadre : peindre(c, l, h, t), au plus une image toutes les `pas` ms
 function animer(canvas, peindre, pas = 0) {
@@ -39,9 +39,9 @@ function partie({ canvas, mode, niveau, signaler }) {
   const alertes = { '-1': 0, 1: 0 }, retours = [], journal = [], suivi = new Map();   // suivi : verre → son entrée au journal
   const actif = () => !enPause && !finie && !fermeture && attente <= 0;
 
-  // Le retour s'affiche sur le verre, ou au-dessus de l'onglet de sa machine quand on regarde ailleurs
+  // Le retour s'affiche sur le verre, ou au-dessus de la flèche vers sa machine quand on regarde ailleurs
   function dire(verre, ok, mot) {
-    const i = s.verres(vue).indexOf(verre), b = i >= 0 ? geo?.verres[i] : geo?.onglets.find(o => o.v === s.machineDe(verre));
+    const i = s.verres(vue).indexOf(verre), b = i >= 0 ? geo?.verres[i] : geo?.onglets.find(o => o.v === s.machineDe(verre)) || geo?.onglets[0];
     if (!b) return;
     const l = canvas.clientWidth; retours.push({ x: Math.min(l - 62, Math.max(62, b.x + b.l / 2)), y: i >= 0 ? b.y + b.h * 0.42 : b.y - 26, ok, mot, t: 0 });
   }
@@ -77,17 +77,23 @@ function partie({ canvas, mode, niveau, signaler }) {
     if (fermeture && !fermeture.vu) { fermeture.vu = true; if (!s.centre) { vue = m; retours.length = 0 } }   // montrer le verre qui a coûté la partie
   }
 
-  // ---------- Saisie : tout l'emplacement d'un verre est son bouton ; clavier sur ordinateur ----------
-  function toucherVerre(verre) {
-    if (verre.etat === 'pret' || verre.etat === 'rate') return agir(verre);   // tout de suite, sans changer la place choisie
-    const deja = choisi[vue] === verre; choisi[vue] = verre;
-    if (deja) agir(verre);   // un mélange composé ne part que si sa place est déjà choisie
+  // ---------- Saisie : deux zones par place ; clavier sur ordinateur ----------
+  // Le cadran fait avancer ; le verre corrige, sans jamais jeter une bonne boisson d'un seul toucher
+  let aJeter = null;   // { verre, t } : un second toucher le jette
+  function jeter(verre) { const j = suivi.get(verre), enRoute = verre.etat === 'prep'; if (s.jeter(verre) && enRoute && j) j.res = 'jete'; aJeter = null }
+  function toucherCadran(verre) { if (verre.etat === 'vide') choisi[vue] = verre; else agir(verre) }
+  function corriger(verre) {
+    const e = verre.etat;
+    if (e === 'pret' || e === 'rate') return agir(verre);
+    if (e === 'prep') { if (aJeter?.verre === verre) jeter(verre); else aJeter = { verre, t: CONFIRMER }; return }
+    if (e === 'compose' && choisi[vue] === verre) return jeter(verre);
+    choisi[vue] = verre;
   }
   const bas = ev => {
     if (!actif() || !geo) return;
     const { x, y } = pointeur(canvas, ev), sur = b => D.dans(b, x, y);
     const o = geo.onglets.find(sur); if (o) { vue = o.v; return }
-    const i = geo.verres.findIndex(sur); if (i >= 0) return toucherVerre(s.verres(vue)[i]);
+    const V = s.verres(vue), a = geo.zones.findIndex(z => sur(z.cadran)), b = geo.zones.findIndex(z => sur(z.verre)); if (a >= 0) return toucherCadran(V[a]); if (b >= 0) return corriger(V[b]);
     const k = geo.ingredients.findIndex(sur); if (k >= 0 && choisi[vue]) s.doser(choisi[vue], D.INGREDIENTS[k].id);
   };
   const touche = ev => {
@@ -97,6 +103,7 @@ function partie({ canvas, mode, niveau, signaler }) {
     else if (chiffre) { if (choisi[vue] && !ev.repeat) s.doser(choisi[vue], D.INGREDIENTS[chiffre[1] - 1].id) }
     else if (ev.key === 'Tab') { if (V.length) choisi[vue] = V[(V.indexOf(choisi[vue]) + (ev.shiftKey ? V.length - 1 : 1) + (ev.shiftKey && !choisi[vue] ? 1 : 0)) % V.length] }
     else if (ev.key === ' ' || ev.key === 'Enter') { if (choisi[vue] && !ev.repeat) agir(choisi[vue]) }
+    else if (ev.key === 'Delete' || ev.key === 'Backspace') { if (choisi[vue] && !ev.repeat) corriger(choisi[vue]) }
     else return;
     ev.preventDefault();
   };
@@ -110,6 +117,7 @@ function partie({ canvas, mode, niveau, signaler }) {
     for (const m of [-1, 1]) alertes[m] = Math.max(0, alertes[m] - dt);
     if (fermeture) { for (const v of [...s.machines[-1], ...s.machines[1]]) if (v.etat === 'rate') v.d += dt; if ((fermeture.t -= dt) <= 0) finir(); return }   // le dernier verre finit de déborder
     if (attente > 0) { attente -= dt; return }
+    if (aJeter && ((aJeter.t -= dt) <= 0 || aJeter.verre.etat !== 'prep')) aJeter = null;
     for (const f of s.avancer(dt)) if (!fermeture || !fermeture.vu) arrive(f);
     if (temps.avancer(dt)) finir();
   }
@@ -126,7 +134,7 @@ function partie({ canvas, mode, niveau, signaler }) {
     teintes(K); D.fond(c, l, h);
     if (enPause) return;   // commandes et verres cachés : pas de réflexion pendant la pause
     const V = s.verres(vue), voir = !s.centre && param(L).voy > 0, prets = m => (voir ? s.machines[m].filter(x => x.etat === 'pret').length : 0), i = V.indexOf(choisi[vue]);
-    geo = D.partie(c, l, h, { vue, centre: s.centre, commandes: s.commandes, machines: { [vue]: V }, choisi: i < 0 ? null : i, voyants: { '-1': prets(-1), 1: prets(1) }, alertes: { '-1': alerte(-1), 1: alerte(1) }, rates: { '-1': deborde(-1), 1: deborde(1) }, t });
+    geo = D.partie(c, l, h, { vue, centre: s.centre, commandes: s.commandes, machines: { [vue]: V }, choisi: i < 0 ? null : i, aJeter: aJeter ? V.indexOf(aJeter.verre) : null, voyants: { '-1': prets(-1), 1: prets(1) }, alertes: { '-1': alerte(-1), 1: alerte(1) }, rates: { '-1': deborde(-1), 1: deborde(1) }, t });
     for (const r of retours) D.retour(c, r.x, r.y, r.ok, r.mot, r.t / RETOUR);
     if (banniere) D.annonce(c, l, h, banniere.titre, banniere.sous, Math.min(1, banniere.t / 0.15, (banniere.duree - banniere.t) / 0.25));
     else if (attente > 0) D.annonce(c, l, h, 'Prêt ?');
@@ -154,14 +162,14 @@ export default {
   id: 'barista',
   nom: 'Barista',
   categorie: 'att',
-  version: '0.1.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.1.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Deux machines, deux mains, trop de commandes.',
   couleur: COULEUR,
   vie: `<path d="${D.VIE}"/>`,
   essai: true,   // lit les niveaux d'essai de l'outil de difficulté, dans la copie privée seulement
   tutoriel: [
-    { titre: 'Lis les commandes', texte: 'Elles pendent aux rails. Une icône : simple. Deux icônes : double. Retiens-en une.', dessin: carte(0) },
-    { titre: 'Prépare sur une machine', texte: 'Touche un verre libre, puis les ingrédients : une fois simple, deux fois double, trois fois retiré. Puis ▶ au-dessus du verre.', dessin: carte(1) },
+    { titre: 'Lis les commandes', texte: 'Elles pendent aux rails. Une icône : simple. Deux fois la même : double. Retiens-en une.', dessin: carte(0) },
+    { titre: 'Prépare sur une machine', texte: 'Touche un verre libre, puis les ingrédients : une fois simple, deux fois double, trois fois retiré. ▶ lance. Une erreur ? Touche deux fois le verre.', dessin: carte(1) },
     { titre: 'Sers à temps', texte: 'Vert : c’est prêt, touche ✓. Orange : vite, il va déborder ! Trop tard, il déborde : en Survie, une vie perdue. La corbeille libère la place.', dessin: carte(2) }
   ],
   modes: {
