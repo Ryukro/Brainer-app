@@ -7,9 +7,9 @@ import { preparer, pointeur, charte } from '../../app/commun/canvas.js';   // br
 import { horloge } from '../../app/commun/horloge.js';
 import { niveauxEssai } from '../../app/commun/essai.js';
 
-const VERSION = '0.1.2';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.1.4';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const COULEUR = { nuit: '#ff8080', jour: '#b3262a', contraste: '#ff7f7f' };
-const PRET = 1.2, BANNIERE = 1.5, DEPLACEMENT = 2.2, RETOUR = 0.9, ALERTE = 3, CONFIRMER = 1.5;   // s : « Prêt ? » ; annonce de niveau ; la même quand les machines changent de place (jeu arrêté) ; texte d'un retour ; « Débordé » sur l'onglet ; attente du second toucher pour jeter
+const PRET = 1.2, PASSAGE = 1.5, PERTE = 1.9, RETOUR = 0.9, ALERTE = 3, CONFIRMER = 1.5, VALIDE = 1.6;   // s : « Prêt ? » ; niveau franchi, dans la jauge ; vie perdue (jeu figé) ; texte d'un retour ; « Débordé » sur l'onglet ; attente du second toucher pour jeter ; « Niveau validé ! »
 
 // Dessin animé dans une toile du cadre : peindre(c, l, h, t), au plus une image toutes les `pas` ms
 function animer(canvas, peindre, pas = 0) {
@@ -25,19 +25,28 @@ function animer(canvas, peindre, pas = 0) {
 }
 const teintes = K => { D.COULEURS.jeu = K.jeu; D.COULEURS.onacc = K.onacc; D.COULEURS.police = K.police };
 
-function partie({ canvas, mode, niveau, signaler }) {
-  const c = canvas.getContext('2d'), survie = mode === 'survie', chrono = mode === 'chrono';
+// Niveaux à charge fixe depuis la 0.1.3 : un record au-dessus de 1 000 × niveau, venu d'avant, est ramené au maximum (niveau réussi).
+try {
+  const cle = 'brainer.barista.stats.v2', st = JSON.parse(localStorage.getItem(cle) || 'null'); let change = false;
+  for (let n = 1; st && n <= 10; n++) { const r = st.records?.[`niveaux-${n}`]; if (r?.score > 1000 * n) { r.score = 1000 * n; change = true } }
+  if (change) localStorage.setItem(cle, JSON.stringify(st));
+} catch (e) {}
+
+function partie({ canvas, mode, niveau, signaler, vibrations }) {
+  const c = canvas.getContext('2d'), survie = mode === 'survie';
   let K = charte(canvas, { jeu: COULEUR.nuit });
-  const table = niveauxEssai('barista') || C.NIVEAUX, param = n => ({ ...C.NIVEAUX[n - 1], ...table[n - 1] });
-  let L = survie ? 1 : chrono ? C.CHARGE_CHRONO : niveau;
-  const s = C.service(param(L)), v = chrono ? C.valeurChrono : C.valeur(L);   // Chrono : son propre seuil (fiche §9)
-  const temps = horloge({ duree: survie ? 1e9 : chrono ? C.DUREE_CHRONO : C.DUREE, signaler: survie ? null : signaler });
+  const table = niveauxEssai('barista') || C.NIVEAUX, param = n => ({ ...C.NIVEAUX[n - 1], ...table[n - 1], ...(survie ? C.SURVIE : {}) });
+  let L = survie ? 1 : niveau;
+  const total = mode === 'niveaux' && C.SEUILS[L - 1] || Infinity;   // Niveaux : charge fixe, la dernière commande servie termine la partie
+  const s = C.service(param(L), { total }), v = C.valeur(L);
+  const temps = horloge({ duree: survie ? 1e9 : C.DUREE, signaler: survie ? null : signaler });
   canvas.style.touchAction = 'none';
   let raf = 0, avant = performance.now(), t = 0, enPause = false, finie = false, fermeture = null, attente = PRET;
   let vue = 0, geo = null, banniere = null, faits = 0, perte = false, servis = 0, debordes = 0;
+  let vies = 3, vie = null, passage = null, rempli = 0;   // Survie : vies restantes, vie qu'on vient de perdre { reste, ou, t }, niveau qu'on vient de franchir { mot, t }, jauge affichée
   const choisi = { '-1': null, 0: null, 1: null };   // le verre choisi sur chaque écran
   const alertes = { '-1': 0, 1: 0 }, retours = [], journal = [], suivi = new Map();   // suivi : verre → son entrée au journal
-  const actif = () => !enPause && !finie && !fermeture && attente <= 0;
+  const actif = () => !enPause && !finie && !fermeture && !vie && attente <= 0;
 
   // Le retour s'affiche sur le verre, ou au-dessus de la flèche vers sa machine quand on regarde ailleurs
   function dire(verre, ok, mot) {
@@ -53,18 +62,16 @@ function partie({ canvas, mode, niveau, signaler }) {
       servis++; dire(verre, true, `✓ +${Math.round(survie ? 1000 / C.MONTEE : v)}`);
       signaler('reussite', survie ? { niveau: L } : { niveau: L, points: v });
       if (survie && ++faits >= C.MONTEE) monter();
+      if (servis >= total) { fermeture = { t: VALIDE, vu: true }; banniere = { titre: 'Niveau validé !', sous: `${total} commandes en ${duree()}`, t: 0, duree: VALIDE + 1 } }
     }
   }
   function monter() {
-    const centre = s.centre, vers = L >= C.NIVEAU_MAX ? C.NIVEAU_MAX + 1 : C.suivant(L, !perte), saut = vers - L > 1;
+    const vers = L >= C.NIVEAU_MAX ? C.NIVEAU_MAX + 1 : C.suivant(L, !perte), saut = vers - L > 1;
     faits = 0; perte = false;
     signaler('niveau', { niveau: vers });   // au-delà de 20 : le cadre déclare la victoire et appelle terminer()
     if (vers > C.NIVEAU_MAX) return;
-    const enCours = choisi[0]; L = vers; s.passer(param(L));
-    if (centre && !s.centre) {   // les machines passent sur les côtés : jeu arrêté le temps de le lire
-      for (const m of [-1, 1]) choisi[m] = enCours && s.machineDe(enCours) === m ? enCours : null;
-      vue = 0; choisi[0] = null; retours.length = 0; attente = DEPLACEMENT; banniere = { titre: `Niveau ${L}`, sous: 'Une machine de chaque côté', t: 0, duree: DEPLACEMENT };
-    } else banniere = { titre: `Niveau ${L}`, sous: saut ? 'Sans débordement : un niveau sauté' : '', t: 0, duree: BANNIERE };
+    L = vers; s.passer(param(L));
+    passage = { mot: saut ? `★ Niveau ${L} · un niveau sauté` : `Niveau ${L}`, t: 0 }; rempli = 0;
   }
   function arrive({ quoi, v: verre }) {
     const j = suivi.get(verre), m = s.machineDe(verre);
@@ -73,7 +80,11 @@ function partie({ canvas, mode, niveau, signaler }) {
     if (j) j.res = 'deb';
     debordes++; perte = true; alertes[m] = ALERTE; dire(verre, false, '✕ Débordé');
     signaler('erreur');
-    if (survie) signaler('vie');   // la troisième : le cadre appelle terminer()
+    if (survie) {
+      vies--; vie = { reste: Math.max(0, vies), ou: m < 0 ? ' à gauche' : ' à droite', t: 0 };
+      signaler('vie');   // la troisième : le cadre appelle terminer()
+      if (vibrations) try { navigator.vibrate?.(vies > 0 ? [120, 60, 180] : [180, 80, 320]) } catch (e) {}   // après le signal : remplace la vibration courte du cadre
+    }
     if (fermeture && !fermeture.vu) { fermeture.vu = true; if (!s.centre) { vue = m; retours.length = 0 } }   // montrer le verre qui a coûté la partie
   }
 
@@ -114,6 +125,10 @@ function partie({ canvas, mode, niveau, signaler }) {
     t += dt;
     for (const r of retours) r.t += dt; while (retours.length && retours[0].t >= RETOUR) retours.shift();
     if (banniere && (banniere.t += dt) >= banniere.duree) banniere = null;
+    if (passage && (passage.t += dt) >= PASSAGE) passage = null;
+    rempli = Math.min(faits, rempli + dt * 5);
+    if (vie && (vie.t += dt) >= PERTE && !fermeture) vie = null;
+    if (vie && !fermeture) return;   // jeu figé : on voit quelle machine a débordé, et rien d'autre ne déborde pendant ce temps
     for (const m of [-1, 1]) alertes[m] = Math.max(0, alertes[m] - dt);
     if (fermeture) { for (const v of [...s.machines[-1], ...s.machines[1]]) if (v.etat === 'rate') v.d += dt; if ((fermeture.t -= dt) <= 0) finir(); return }   // le dernier verre finit de déborder
     if (attente > 0) { attente -= dt; return }
@@ -134,15 +149,18 @@ function partie({ canvas, mode, niveau, signaler }) {
     teintes(K); D.fond(c, l, h);
     if (enPause) return;   // commandes et verres cachés : pas de réflexion pendant la pause
     const V = s.verres(vue), voir = !s.centre && param(L).voy > 0, prets = m => (voir ? s.machines[m].filter(x => x.etat === 'pret').length : 0), i = V.indexOf(choisi[vue]);
-    geo = D.partie(c, l, h, { vue, centre: s.centre, commandes: s.commandes, machines: { [vue]: V }, choisi: i < 0 ? null : i, aJeter: aJeter ? V.indexOf(aJeter.verre) : null, voyants: { '-1': prets(-1), 1: prets(1) }, alertes: { '-1': alerte(-1), 1: alerte(1) }, rates: { '-1': deborde(-1), 1: deborde(1) }, t });
+    geo = D.partie(c, l, h, { vue, centre: s.centre, places: survie ? C.RAIL_SURVIE : 0, commandes: s.commandes, machines: { [vue]: V }, choisi: i < 0 ? null : i, aJeter: aJeter ? V.indexOf(aJeter.verre) : null, voyants: { '-1': prets(-1), 1: prets(1) }, alertes: { '-1': alerte(-1), 1: alerte(1) }, rates: { '-1': deborde(-1), 1: deborde(1) }, t });
     for (const r of retours) D.retour(c, r.x, r.y, r.ok, r.mot, r.t / RETOUR);
+    if (survie) D.jauge(c, l, rempli, C.MONTEE, passage && { q: passage.t / PASSAGE, mot: passage.mot });
+    if (vie) D.viePerdue(c, l, h, { q: Math.min(vie.reste ? 1 : 0.6, vie.t / PERTE), reste: vie.reste, ou: vie.ou, y: vie.reste ? undefined : h });   // la dernière reste, en bas, sous le verre qui l'a coûtée
     if (banniere) D.annonce(c, l, h, banniere.titre, banniere.sous, Math.min(1, banniere.t / 0.15, (banniere.duree - banniere.t) / 0.25));
     else if (attente > 0) D.annonce(c, l, h, 'Prêt ?');
   }
+  const duree = () => { const n = Math.floor(temps.ecoule); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` };
   function finir() {
     if (finie) return;
     finie = true; cancelAnimationFrame(raf);
-    signaler('fin', { stats: [{ nom: 'Verres servis', valeur: String(servis) }, { nom: 'Débordés', valeur: String(debordes) }], journal: { v: VERSION, wh: [canvas.clientWidth, canvas.clientHeight], essai: table !== C.NIVEAUX, verres: journal.slice(-400) } });
+    signaler('fin', { stats: [{ nom: 'Verres servis', valeur: mode === 'niveaux' ? `${servis} / ${total}` : String(servis) }, servis >= total ? { nom: 'Terminé en', valeur: duree() } : { nom: 'Débordés', valeur: String(debordes) }], journal: { v: VERSION, wh: [canvas.clientWidth, canvas.clientHeight], essai: table !== C.NIVEAUX, verres: journal.slice(-400) } });
   }
 
   if (survie) signaler('niveau', { niveau: 1 });
@@ -152,7 +170,7 @@ function partie({ canvas, mode, niveau, signaler }) {
     reprendre() { enPause = false; avant = performance.now(); K = charte(canvas, { jeu: COULEUR.nuit }) },
     terminer() { fermeture = fermeture || { t: D.DUREE_DEBORDEMENT + 0.3, vu: false } },   // plus de vie, ou niveau 20 franchi
     arreter() { finie = true; cancelAnimationFrame(raf); canvas.removeEventListener('pointerdown', bas); removeEventListener('keydown', touche) },
-    essai: { s, choisi, etape, get vue() { return vue }, get geo() { return geo }, get niveau() { return L }, get attente() { return attente } }   // tests et maquette seulement
+    essai: { s, choisi, etape, get vue() { return vue }, get geo() { return geo }, get niveau() { return L }, get vie() { return vie }, get passage() { return passage }, get faits() { return faits }, get attente() { return attente } }   // tests et maquette seulement
   };
 }
 
@@ -162,7 +180,7 @@ export default {
   id: 'barista',
   nom: 'Barista',
   categorie: 'att',
-  version: '0.1.2',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.1.4',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Deux machines, deux mains, trop de commandes.',
   couleur: COULEUR,
   vie: `<path d="${D.VIE}"/>`,
@@ -174,8 +192,7 @@ export default {
   ],
   modes: {
     niveaux: { objectif: 'Maîtrises-tu ce niveau ? 2 min pour servir toutes les commandes.' },
-    chrono: { nom: 'Heure de pointe', objectif: 'Combien de commandes en 1 minute ?', charge: C.CHARGE_CHRONO },
-    survie: { nom: 'Coup de feu', objectif: `Jusqu’où tiendras-tu ? Un niveau tous les ${C.MONTEE} verres. 3 vies, une par débordement.`, montee: C.MONTEE }
+    survie: { nom: 'Heure de pointe', objectif: `Jusqu’où tiendras-tu ? Un niveau tous les ${C.MONTEE} verres. 3 vies, une par débordement.`, montee: C.MONTEE }
   },
   niveaux: C.SEUILS.map((seuil, i) => ({ niveau: i + 1, seuil, ...C.NIVEAUX[i] })),
   decor: canvas => animer(canvas, D.decor),

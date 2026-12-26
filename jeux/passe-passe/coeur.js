@@ -4,27 +4,37 @@ import { hasard, melanger, entier } from '../../app/commun/hasard.js';
 export { hasard };
 
 // Niveaux 1 à 20 : bal balles ; gob gobelets ; pas mouvements par tour (feintes et sauts compris) ; dur durée d'un mouvement (s) ;
-// sim échanges à la fois ; fei feintes par tour ; sau sauts de balle par tour ; coul tours en couleurs, sur 4
+// sim échanges à la fois ; fei feintes par tour ; sau sauts de balle par tour ; coul tours en couleurs, sur 4 (Niveaux seulement)
 export const NIVEAUX = [
-  [1, 3, 5, 0.85, 1, 0, 0, 0], [1, 3, 7, 0.7, 1, 0, 0, 0], [1, 4, 8, 0.62, 1, 1, 0, 0], [2, 5, 8, 0.62, 1, 1, 0, 0], [2, 5, 8, 0.6, 2, 1, 0, 0],
-  [2, 6, 9, 0.58, 2, 2, 0, 0], [2, 6, 9, 0.56, 2, 2, 1, 1], [3, 7, 9, 0.56, 2, 2, 1, 1], [3, 7, 10, 0.53, 2, 2, 1, 2], [3, 8, 10, 0.46, 2, 2, 1, 3],
-  [3, 8, 11, 0.45, 2, 2, 2, 3], [3, 9, 11, 0.44, 3, 3, 2, 3], [4, 9, 12, 0.43, 3, 3, 2, 3], [4, 9, 12, 0.41, 3, 3, 2, 3], [4, 9, 12, 0.39, 3, 3, 2, 4],
-  [4, 9, 13, 0.37, 3, 3, 2, 4], [4, 9, 13, 0.35, 3, 3, 3, 4], [4, 9, 13, 0.33, 3, 3, 3, 4], [5, 9, 14, 0.31, 3, 4, 3, 4], [5, 9, 14, 0.28, 3, 4, 3, 4]   // 18 : limite humaine ; 19 et 20 : au-delà (fiche §9)
+  [1, 3, 6, 0.7, 1, 0, 0, 0], [1, 3, 8, 0.55, 1, 0, 0, 0], [1, 4, 9, 0.46, 1, 1, 0, 0], [1, 4, 10, 0.42, 1, 1, 0, 0], [2, 5, 10, 0.42, 2, 1, 0, 0],
+  [2, 5, 11, 0.38, 2, 2, 0, 0], [2, 6, 11, 0.34, 2, 2, 1, 1], [2, 6, 12, 0.32, 2, 2, 1, 1], [3, 7, 12, 0.32, 2, 2, 1, 2], [3, 7, 13, 0.31, 2, 2, 1, 3],
+  [3, 8, 13, 0.3, 2, 2, 2, 3], [3, 8, 13, 0.29, 2, 3, 2, 3], [3, 8, 14, 0.28, 2, 3, 2, 3], [3, 9, 14, 0.28, 3, 3, 2, 3], [4, 9, 14, 0.28, 3, 3, 2, 3],
+  [4, 9, 14, 0.27, 3, 3, 2, 3], [4, 9, 15, 0.26, 3, 3, 3, 3], [4, 9, 15, 0.25, 3, 3, 3, 3], [4, 9, 16, 0.22, 3, 4, 3, 3], [4, 9, 16, 0.2, 3, 4, 3, 3]   // 18 : limite humaine ; 19 et 20 : au-delà (fiche §9)
 ].map(([bal, gob, pas, dur, sim, fei, sau, coul]) => ({ bal, gob, pas, dur, sim, fei, sau, coul }));
-export const TOURS = 8;                  // tours d'une partie de Niveaux : charge fixe
-export const TOURS_SURVIE = 4;           // tours sans faute pour franchir un niveau de Survie
+export const TOURS = 10;                 // tours d'une partie de Niveaux : charge fixe
 export const NIVEAU_MAX = 20;
 export const SEUILS = NIVEAUX.slice(0, 10).map(p => p.bal * TOURS);   // balles d'une partie parfaite
 export const valeur = L => 1000 * L / SEUILS[Math.min(L, 10) - 1];
-export const montee = (L, table = NIVEAUX) => parametres(L, table).bal * TOURS_SURVIE;   // balles à trouver pour franchir le niveau
 export const suivant = (L, sansPerte) => sansPerte && L + 2 <= 8 ? L + 2 : L + 1;        // montée rapide (REGLES.md §3)
 
 // Paramètres d'un niveau, bornés (l'outil de difficulté peut écrire n'importe quoi)
 export function parametres(L, table = NIVEAUX) {
   const p = { ...NIVEAUX[L - 1], ...table[L - 1] }, b = (v, a, z) => Math.min(z, Math.max(a, Math.round(v)));
-  const gob = b(p.gob, 3, 9), bal = b(p.bal, 1, Math.min(5, gob - 1)), pas = b(p.pas, 1, 30), fei = b(p.fei, 0, pas), sau = b(p.sau, 0, pas - fei);
+  const gob = b(p.gob, 3, 9), bal = b(p.bal, 1, Math.min(4, gob - 1)), pas = b(p.pas, 1, 30), fei = b(p.fei, 0, pas), sau = b(p.sau, 0, pas - fei);
   return { bal, gob, pas, dur: Math.max(0.2, +p.dur), sim: b(p.sim, 1, Math.min(3, gob >> 1)), fei, sau, coul: b(p.coul, 0, 4) };
 }
+
+// Gala (Survie) : chaque niveau passe par trois épreuves, dans cet ordre. Un tour raté coûte une vie et refait la même épreuve.
+// Balles blanches : jamais plus que de gobelets vides, sinon il suffit de suivre les vides ; à 4 balles, Foule ajoute des mouvements.
+export const EPREUVES = ['Vitesse', 'Foule', 'Couleurs'];
+export const MONTEE = EPREUVES.length;   // tours réussis pour franchir un niveau
+export const LENT = 1.2, SURPLUS = 3;    // Foule et Couleurs : mouvements 20 % plus longs ; mouvements de plus quand Foule ne peut plus ajouter de balle
+export function epreuve(L, k, table = NIVEAUX) {
+  const p = parametres(L, table); if (k === 0) return p;
+  const bal = k === 1 ? Math.min(4, p.bal + 1) : Math.max(2, p.bal), gob = Math.max(p.gob, 2 * bal);
+  return { ...p, bal, gob, dur: p.dur * LENT, pas: p.pas + (k === 1 && bal === p.bal ? SURPLUS : 0) };
+}
+export const tourSurvie = (L, k, rnd = Math.random, table = NIVEAUX) => tour(epreuve(L, k, table), k === 2, rnd);
 
 // Places sur la table : { x, y } en largeurs de gobelet, centrées sur 0. Rangées en quinconce.
 export const RANG = 1.15;

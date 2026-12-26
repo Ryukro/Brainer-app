@@ -7,8 +7,7 @@ export const VIE = 'M7.5 3h9l3 16h-15zM3.5 20h17v2h-17z';   // gobelet retourné
 // Balles : une couleur et un signe chacune, lisibles sans la couleur. En tour simple, elles sont toutes blanches.
 export const BALLES = [
   { nom: 'rouge', clair: '#ff9a8c', base: '#e23b33', fonce: '#8f1414', signe: 'etoile' }, { nom: 'bleue', clair: '#9fd0ff', base: '#2f7fe6', fonce: '#123f8c', signe: 'lune' },
-  { nom: 'jaune', clair: '#fff2a8', base: '#f4c21f', fonce: '#9a6a00', signe: 'carre' }, { nom: 'verte', clair: '#a9f2b4', base: '#2ea84f', fonce: '#0f5a26', signe: 'croix' },
-  { nom: 'rose', clair: '#ffd3ee', base: '#f067b8', fonce: '#8c1d63', signe: 'coeur' }];
+  { nom: 'jaune', clair: '#fff2a8', base: '#f4c21f', fonce: '#9a6a00', signe: 'carre' }, { nom: 'verte', clair: '#a9f2b4', base: '#2ea84f', fonce: '#0f5a26', signe: 'croix' }];
 const BLANCHE = { clair: '#ffffff', base: '#f3e9da', fonce: '#a08b74', signe: null };
 const OR = '#f2cf7a', OK = '#5fe0a0', ERR = '#ff7a6b';
 const texte = (c, s, x, y, px, col, align = 'center', gras = 600, police = POLICE) => { c.font = `${gras} ${px}px ${police}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(s, x, y) };
@@ -50,7 +49,6 @@ function signe(c, s, r) {
   if (s === 'lune') { c.arc(0, 0, r * 0.56, 0.7, TAU - 0.7); c.arc(r * 0.26, 0, r * 0.4, TAU - 1.1, 1.1, true) }
   if (s === 'carre') c.rect(-r * 0.4, -r * 0.4, r * 0.8, r * 0.8);
   if (s === 'croix') { const a = r * 0.17, b = r * 0.56; for (const [x, y] of [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]]) c.lineTo(x, y) }
-  if (s === 'coeur') { const a = r * 0.58; c.moveTo(0, a); c.bezierCurveTo(-a * 1.7, -a * 0.1, -a * 0.75, -a * 1.45, 0, -a * 0.4); c.bezierCurveTo(a * 0.75, -a * 1.45, a * 1.7, -a * 0.1, 0, a) }
   c.closePath();
 }
 export function balle(c, x, y, r, k = null, { alpha = 1, ombre = 0 } = {}) {   // k : rang dans BALLES, null = blanche ; ombre : hauteur au-dessus de la table
@@ -130,6 +128,58 @@ export function ecriteau(c, l, o) {
 }
 export function annonce(c, x, y, s, col, a, px, police = POLICE) { if (a <= 0) return; c.save(); c.globalAlpha = a; c.font = `700 ${px}px ${police}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = px * 0.3; c.strokeStyle = 'rgba(12,5,28,.92)'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); c.restore() }
 
+// ---------- Gala : passage au niveau suivant et vie perdue ; t en s, calme : mouvement réduit ----------
+export const NIVEAU_S = 2, VIE_S = 1.6;
+const rebond = p => p < 0.7 ? (p / 0.7) ** 2 : 1 - 0.09 * Math.sin(Math.PI * (p - 0.7) / 0.3);   // chute, puis petit rebond
+function voile(c, l, h, a) { c.fillStyle = `rgba(10,4,24,${a})`; c.fillRect(0, 0, l, h) }
+function rideau(c, l, h, f) {   // f : 0 ouvert, 1 fermé ; deux pans à plis
+  const w = l / 2 * f; if (w < 1) return;
+  for (const cote of [0, 1]) { const n = 5, q = w / n;
+    for (let i = 0; i < n; i++) { const x = cote ? l - (i + 1) * q : i * q, g = c.createLinearGradient(x, 0, x + q, 0); g.addColorStop(0, '#2a1150'); g.addColorStop(0.45, '#6a37b8'); g.addColorStop(1, '#230d45'); c.fillStyle = g; c.fillRect(x - 0.5, 0, q + 1, h) }
+    c.fillStyle = OR; c.fillRect(cote ? l - w : w - 3, 0, 3, h) }
+}
+function eclat(c, x, y, r) { c.beginPath(); for (let k = 0; k < 8; k++) { const b = k / 8 * TAU, q = k % 2 ? r * 0.35 : r * 1.4; c.lineTo(x + Math.cos(b) * q, y + Math.sin(b) * q) } c.fill() }
+// Niveau réussi (2 s) : le rideau se ferme, un gobelet tombe, se lève sur le nouveau numéro, le rideau se rouvre.
+// o : { vers, sous, police } ; vers : numéro du niveau suivant, ou texte (victoire)
+export function niveauReussi(c, l, h, t, o, calme = false) {
+  const police = o.police || POLICE, u = Math.min(l * 0.5, h * 0.42, 190), x = l / 2, y = h / 2 + u * 0.42, ouvre = cl((t - 1.7) / 0.3);
+  if (calme) { voile(c, l, h, 0.85 * cl(t / 0.2) * (1 - ouvre)); c.save(); c.globalAlpha = cl((t - 0.2) / 0.2) * (1 - ouvre); numero(c, x, y - u * 0.4, u, o, police); c.restore(); return }
+  rideau(c, l, h, doux(cl(t / 0.3)) * (1 - doux(ouvre)));
+  c.save(); c.globalAlpha = 1 - cl(ouvre * 2);
+  const chute = rebond(cl((t - 0.2) / 0.35)), leve = doux(cl((t - 0.72) / 0.28)), e = cl((t - 0.8) / 0.8);
+  if (t > 0.72) {
+    const g = c.createRadialGradient(x, y - u * 0.4, 0, x, y - u * 0.4, u * 1.15); g.addColorStop(0, `rgba(255,232,170,${0.6 * leve})`); g.addColorStop(1, 'rgba(255,232,170,0)'); c.fillStyle = g; c.fillRect(0, 0, l, h);
+    if (e > 0 && e < 1) for (let i = 0; i < 22; i++) { const a = i / 22 * TAU + 0.13 * (i % 3), d = u * (0.35 + (0.65 + 0.3 * (i % 3) / 2) * (1 - (1 - e) ** 3)); c.save(); c.globalAlpha *= 1 - e * e; c.fillStyle = [OR, '#fff', '#c4a1ff'][i % 3]; eclat(c, x + Math.cos(a) * d, y - u * 0.4 + Math.sin(a) * d * 0.9 + u * 0.2 * e * e, u * 0.045 * (1 + i % 2 * 0.6)); c.restore() }
+    numero(c, x, y - u * 0.4, u, o, police, 0.6 + 0.4 * doux(cl((t - 0.74) / 0.22)));
+  }
+  if (t > 0.2 && leve < 1) { c.save(); c.globalAlpha *= 1 - leve ** 3; gobelet(c, x, y - (1 - chute) * (y + u * 0.2) - leve * u * 1.1, u, { leve: leve * 0.9 }); c.restore() }
+  c.restore();
+}
+function numero(c, x, y, u, o, police, z = 1) {
+  const r = u * 0.42 * z; c.fillStyle = OR; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.fillStyle = '#2b1457'; c.beginPath(); c.arc(x, y, r * 0.9, 0, TAU); c.fill();
+  texte(c, typeof o.vers === 'number' ? 'Niveau' : 'Gala', x, y - r * 0.48, r * 0.28, OR, 'center', 600, police);
+  texte(c, String(o.vers), x, y + r * 0.16, r * (typeof o.vers === 'number' ? 0.95 : 0.42), '#fff', 'center', 700, police);
+  if (o.sous) annonce(c, x, y + u * 0.62, o.sous, '#fff', 1, Math.max(12, Math.min(18, u * 0.13)), police);
+}
+// Vie perdue (1,6 s) : les vies se présentent en gobelets, le dernier bascule et part en fumée.
+// o : { reste, total, sous, police } ; reste : vies après la perte
+export function viePerdue(c, l, h, t, o, calme = false) {
+  const police = o.police || POLICE, fin = 1 - cl((t - VIE_S + 0.2) / 0.2), a = cl(t / 0.15) * fin, u = Math.min(l / 4.2, h * 0.3, 92), y = h / 2 + u * 0.35, n = o.total || 3;
+  voile(c, l, h, 0.93 * a); c.save(); c.globalAlpha = a;
+  const p = cl((t - 0.3) / 0.5), sec = !calme && t > 0.12 && t < 0.3 ? Math.sin(t * 90) * 0.07 : 0;
+  for (let i = 0; i < n; i++) { const x = l / 2 + (i - (n - 1) / 2) * u * 1.12;
+    if (i > o.reste || p >= 1 && i === o.reste) { silhouette(c, x, y, u); continue }
+    if (i < o.reste) { ombreGobelet(c, x, y, u); gobelet(c, x, y, u); continue }
+    silhouette(c, x, y, u); const q = calme ? 0 : p * p; c.save(); c.globalAlpha *= 1 - p ** 3; c.translate(x + q * u * 0.35, y + q * u * 0.75); c.rotate(q * 1.7 + sec); gobelet(c, 0, 0, u, { halo: ERR }); c.restore();
+  }
+  const f = cl((t - 0.5) / 0.7), x = l / 2 + (o.reste - (n - 1) / 2) * u * 1.12;
+  if (!calme && f > 0 && f < 1) for (let i = 0; i < 9; i++) { const b = i / 9 * TAU, d = u * (0.15 + 0.4 * f); c.fillStyle = `rgba(214,205,232,${0.45 * (1 - f)})`; c.beginPath(); c.arc(x + u * 0.2 + Math.cos(b) * d, y + u * 0.15 - f * u * 0.3 + Math.sin(b) * d * 0.6, u * (0.12 + 0.14 * f), 0, TAU); c.fill() }
+  const px = Math.max(15, Math.min(28, u * 0.32)); annonce(c, l / 2, y - u * 1.35, o.reste > 1 ? `Encore ${o.reste} vies` : o.reste ? 'Dernière vie' : 'Plus de vie', o.reste ? '#fff' : ERR, 1, px, police);
+  if (o.sous) annonce(c, l / 2, y + u * 0.62, o.sous, '#cbbce8', 1, px * 0.62, police);
+  c.restore();
+}
+function silhouette(c, x, y, u) { const b = u * TAILLE.large / 2, s = b * 0.66, H = u * TAILLE.haut; c.save(); c.setLineDash([5, 5]); c.strokeStyle = '#8f7fb4'; c.lineWidth = 2; c.beginPath(); c.moveTo(-b + x, y); c.lineTo(x - s, y - H); c.lineTo(x + s, y - H); c.lineTo(x + b, y); c.closePath(); c.stroke(); c.restore() }
+
 // ---------- Scènes : décor d'accueil, vignette, tutoriel, cartes de la maquette ----------
 const uni = (n, v) => Array(n).fill(v);
 const boucleTour = (p, coul, graine) => { let m; return () => m || (m = tour({ bal: 1, gob: 3, pas: 4, dur: 0.6, sim: 1, fei: 0, sau: 0, ...p }, coul, hasard(graine))) };
@@ -154,17 +204,21 @@ export function sceneTuto(c, l, h, k, t) {
 const PL3 = places(3), SEUL = [{ x: 0, y: 0 }];
 const pas1 = (type, x = {}) => ({ gob: 3, couleurs: false, places: PL3, balles: [0], duree: 0.9, etapes: [{ type, debut: 0, dur: 0.9, slots: [0, 1, 2], balles: [0], paires: [{ a: 0, b: 1, sens: 1, feinte: type === 'feinte' }], balle: 0, de: 0, vers: 2, ...x }], fin: { slots: type === 'echange' ? [1, 0, 2] : [0, 1, 2], balles: [type === 'saut' ? 2 : 0] } });
 export function carte(c, l, h, k, t) {
+  if (k >= 6 && k < 9) { fond(c, l, h, 0.1); table(c, { G: cadre(l, h, 6), pos: places(6), balles: [], couleurs: false, saut: null });   // 6, 7 : niveau réussi ; 8 : vie perdue, 3 fois de suite
+    if (k < 8) { const q = t % 2.8 - 0.4; if (q > 0 && q < NIVEAU_S) niveauReussi(c, l, h, q, k === 6 ? { vers: 7 } : { vers: 8, sous: 'Sans faute : niveau 7 sauté' }) }
+    else { const T = VIE_S + 0.6, q = t % T, v = 2 - Math.floor(t / T) % 3; if (q < VIE_S) viePerdue(c, l, h, q, { reste: v, sous: v ? 'On refait : Couleurs' : '' }) }
+    return }
   fond(c, l, h, 0.1);
   if (k < 3) { const G = cadre(l, h, 3), m = pas1(['echange', 'feinte', 'saut'][k], k === 2 ? { paires: [] } : {}); return table(c, { G, ...etat(m, t % 1.8), couleurs: false }) }
   const G = { u: Math.min(l * 0.5, 110), place: () => ({ x: l / 2, y: h * 0.72 }) }, q = G.place(), p = cl((t % 2 - 0.4) / 1.1), lv = doux((t % 2 - 0.3) / 0.2) * (1 - doux((t % 2 - 1.8) / 0.2));
   const un = (o, balles = [], couleurs = false) => table(c, { G, pos: SEUL, balles, couleurs, saut: null, ...o });
-  if (k === 3) { un({ leve: [lv] }, [0]); if (p > 0 && p < 1) trouvee(c, q.x, q.y, G.u, p, '✓ +125') }
+  if (k === 3) { un({ leve: [lv] }, [0]); if (p > 0 && p < 1) trouvee(c, q.x, q.y, G.u, p, '✓ +100') }
   if (k === 4) { un({ leve: [lv] }); if (p > 0 && p < 1) ratee(c, q.x, q.y, G.u, p) }
   if (k === 5) { un({ penche: [Math.sin(p * 30) * 0.12 * (1 - p)], halo: [p > 0 && p < 1 ? ERR : null] }); if (p > 0 && p < 1) ratee(c, q.x, q.y, G.u, p, false) }
   if (k === 100) un({});
   if (k === 101) un({ leve: [1] }, [0]);
   if (k === 102) un({ leve: [1] });
   if (k === 103) { un({ leve: [1] }, [0]); oubliee(c, q.x, q.y, G.u) }
-  if (k === 104) BALLES.forEach((_, i) => balle(c, l / 2 + (i < 3 ? i - 1 : i - 3.5) * l * 0.29, h * (i < 3 ? 0.48 : 0.84), l * 0.11, i));
+  if (k === 104) BALLES.forEach((_, i) => balle(c, l / 2 + (i % 2 ? 1 : -1) * l * 0.2, h * (i > 1 ? 0.82 : 0.45), l * 0.12, i));
   if (k === 105) balle(c, l / 2, h * 0.68, l * 0.16);
 }

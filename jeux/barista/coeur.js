@@ -6,16 +6,15 @@ export { hasard };
 // ing ingrédients différents au plus ; mel % de mélanges ; prep1, prep2 préparation d'une boisson à 1 ou 2 doses (s) ; marge avant débordement (s) ; voy verres prêts sur les flèches
 export const NIVEAUX = [[0, 1, 6, 1, 0, 3.5, 5.5, 8, 1], [0, 2, 6, 1, 0, 5.5, 8.5, 7.8, 1], [0, 2, 6, 1, 0, 5.5, 8.5, 7.6, 1], [1, 2, 6, 1, 0, 5.5, 8.5, 7.5, 1], [1, 3, 6, 2, 50, 7.5, 11, 7.3, 1],
   [1, 3, 6, 2, 50, 7.5, 11, 7.1, 1], [1, 3, 6, 2, 50, 7.5, 11, 6.9, 1], [1, 4, 9, 2, 50, 9, 13, 6.7, 0], [1, 4, 9, 2, 50, 9, 13, 6.5, 0], [1, 4, 9, 2, 50, 9, 13, 6.3, 0],
-  [1, 4, 12, 2, 50, 9, 13, 6.1, 0], [1, 5, 12, 2, 50, 11.5, 16, 5.9, 0], [1, 5, 12, 2, 50, 11.5, 16, 5.7, 0], [1, 5, 12, 2, 50, 11.5, 16, 5.5, 0], [1, 5, 12, 2, 50, 11.5, 16, 5.3, 0],
+  [1, 6, 12, 2, 50, 9, 13, 6.1, 0], [1, 6, 12, 2, 50, 11.5, 16, 5.9, 0], [1, 6, 12, 2, 50, 11.5, 16, 5.7, 0], [1, 6, 12, 2, 50, 11.5, 16, 5.5, 0], [1, 6, 12, 2, 50, 11.5, 16, 5.3, 0],
   [1, 6, 12, 2, 50, 13.5, 19.5, 5.1, 0], [1, 6, 12, 2, 50, 13.5, 19.5, 4.9, 0], [1, 6, 12, 2, 50, 13.5, 19.5, 4.7, 0], [1, 6, 12, 2, 50, 13.5, 19.5, 4.5, 0], [1, 6, 12, 2, 50, 13.5, 19.5, 4.3, 0]]
   .map(([cote, empl, cmd, ing, mel, prep1, prep2, marge, voy]) => ({ cote, empl, cmd, ing, mel, prep1, prep2, marge, voy }));
-export const SEUILS = [30, 34, 37, 40, 43, 46, 48, 50, 53, 55];   // commandes à servir en 2 min
+export const SEUILS = [30, 34, 37, 40, 43, 46, 48, 50, 53, 55];   // Niveaux : commandes de la partie, à servir en 2 min ; la dernière servie termine le niveau
 export const valeur = L => 1000 * L / SEUILS[Math.min(L, 10) - 1];   // points d'un verre servi en Niveaux
-export const DUREE = 120, DUREE_CHRONO = 60, CHARGE_CHRONO = 10;
-export const SEUIL_CHRONO = 23;   // Heure de pointe : verres d'un très bon joueur en 1 min (les 9 à 13 premières secondes ne servent qu'à préparer, d'où moins que la moitié du seuil de 2 min)
-export const valeurChrono = 1000 * CHARGE_CHRONO / SEUIL_CHRONO;
+export const DUREE = 120;
 
-// Coup de feu (Survie) : verres servis par niveau, et niveau suivant. Montée rapide (REGLES.md §3) : un niveau sans débordement fait sauter le suivant, jusqu'au niveau 8.
+// Heure de pointe (Survie) : verres servis par niveau, et niveau suivant. Montée rapide (REGLES.md §3) : un niveau sans débordement fait sauter le suivant, jusqu'au niveau 8.
+export const SURVIE = { cote: 1, empl: 6 }, RAIL_SURVIE = 12;   // même disposition du niveau 1 au niveau 20 : machines sur les côtés, 6 places chacune, rail à 12 emplacements (remplis selon cmd)
 export const MONTEE = 15, NIVEAU_MAX = 20;
 export const suivant = (L, sansPerte) => sansPerte && L + 2 <= 8 ? L + 2 : L + 1;
 
@@ -29,10 +28,10 @@ export const cle = m => Object.keys(m).sort().map(k => k + m[k]).join('+');
 const vide = () => ({ mix: {}, etat: 'vide', t: 0, p: 0, duree: 0, faux: false, deborde: false, d: undefined, commande: null });   // commande : celle qu'il a prise au rail
 
 // Le service : commandes au rail et verres des deux machines.
-// p : paramètres du niveau ; rnd : hasard. Verre : { mix, etat: 'vide' | 'compose' | 'prep' | 'pret' | 'rate', p, deborde, d } (voir dessin.js).
-export function service(p, { rnd = Math.random } = {}) {
+// p : paramètres du niveau ; rnd : hasard ; total : commandes de la partie (au bout, le rail se vide : null à la place d'une commande). Verre : { mix, etat: 'vide' | 'compose' | 'prep' | 'pret' | 'rate', p, deborde, d } (voir dessin.js).
+export function service(p, { rnd = Math.random, total = Infinity } = {}) {
   const commandes = [], machines = { '-1': [], 1: [] }, perdues = [];   // perdues : commandes de verres jetés ou débordés, qui reviendront
-  let sac = [], ingr, doses, tailles;
+  let sac = [], ingr, doses, tailles, parues = 0;   // parues : commandes déjà accrochées, sans compter celles qui reviennent
 
   function reglage() {   // sacs du niveau : part exacte de mélanges par paquets de 20, ingrédients et doses équilibrés
     sac = []; ingr = pioche(IDS, { rnd }); doses = pioche([1, 1, 2, 2], { rnd, eviterRepetition: false });
@@ -40,13 +39,19 @@ export function service(p, { rnd = Math.random } = {}) {
     tailles = pioche(max > 2 ? [2, 2, 3] : [max], { rnd, eviterRepetition: false });   // ingrédients différents d'un mélange
   }
   // Une commande perdue revient au rail après RETOUR_COMMANDE autres : l'objectif, lui, n'a pas changé.
-  function rendre(v) { if (v.commande) perdues.push({ mix: v.commande, dans: RETOUR_COMMANDE }); v.commande = null }
-  function commande(remplacee = '') {   // jamais deux commandes identiques affichées
+  function rendre(v) { if (!v.commande) return;
+    perdues.push({ mix: v.commande, dans: RETOUR_COMMANDE }); v.commande = null;
+    if (parues >= total) { const i = commandes.indexOf(null); if (i >= 0) commandes[i] = commande() }   // plus de nouvelle commande : elle revient tout de suite
+  }
+  const affichee = (m, i) => !!commandes[i] && cle(commandes[i]) === cle(m);
+  function commande(remplacee = '') {   // jamais deux commandes identiques affichées, sauf une perdue qui revient en fin de partie
     for (const q of perdues) q.dans--;
-    const r = perdues.findIndex(q => q.dans < 0 && cle(q.mix) !== remplacee && !commandes.some(m => cle(m) === cle(q.mix)));
+    const r = perdues.findIndex(q => q.dans < 0 && cle(q.mix) !== remplacee && !commandes.some((_, i) => affichee(q.mix, i)));
     if (r >= 0) return perdues.splice(r, 1)[0].mix;
+    if (parues >= total) return perdues.length ? perdues.shift().mix : null;
+    parues++;
     if (!sac.length) sac = melanger(Array.from({ length: 20 }, (_, i) => i < Math.round(p.mel / 5)), rnd);
-    const n = sac.pop() ? tailles() : 1, vues = new Set(commandes.map(cle)); vues.add(remplacee);
+    const n = sac.pop() ? tailles() : 1, vues = new Set(commandes.filter(Boolean).map(cle)); vues.add(remplacee);
     for (let essai = 0; ; essai++) {
       const ids = new Set(); while (ids.size < n) ids.add(essai < 8 ? ingr() : IDS[Math.floor(rnd() * IDS.length)]);
       const m = Object.fromEntries([...ids].map(id => [id, 1]));   // puis un double, si la limite de doses le permet
@@ -63,7 +68,7 @@ export function service(p, { rnd = Math.random } = {}) {
     while (commandes.length < Math.round(p.cmd)) commandes.push(commande());
   }
   function prendre(v) {   // la commande affichée qui correspond au verre quitte le rail, une autre la remplace
-    const i = commandes.findIndex(m => cle(m) === cle(v.mix));
+    const i = commandes.findIndex((_, i) => affichee(v.mix, i));
     if (i < 0) return false;
     v.commande = commandes[i]; commandes[i] = commande(cle(commandes[i])); return true;
   }

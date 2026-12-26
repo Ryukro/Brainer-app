@@ -274,10 +274,10 @@ function fleche(c, l, h, b, e) {
   if (e.rates[m]) pastille(c, g ? b.x + b.l - 4 : b.x + 4, b.y + b.h - 6, 12, '✕', ERR);
 }
 
-// etat : { vue, centre, commandes: [mix], machines: { '-1': [verre], '1': [verre] } ou { 0: [verres des deux machines] } si centre, choisi: index | null, aJeter: index | null (un second toucher le jette), voyants: { '-1': n, '1': n }, alertes: { '-1': 'vite' | 'deborde' | null, '1': … }, rates: { '-1': bool, '1': bool } (verre débordé à jeter), t }
+// etat : { vue, centre, places: emplacements du rail, s'il y en a plus que de commandes, commandes: [mix, ou null : place vide au rail], machines: { '-1': [verre], '1': [verre] } ou { 0: [verres des deux machines] } si centre, choisi: index | null, aJeter: index | null (un second toucher le jette), voyants: { '-1': n, '1': n }, alertes: { '-1': 'vite' | 'deborde' | null, '1': … }, rates: { '-1': bool, '1': bool } (verre débordé à jeter), t }
 export function partie(c, l, h, e) {
-  const verres = e.machines[e.vue] || [], geo = geometrie(l, h, { vue: e.vue, centre: e.centre, nCommandes: e.commandes.length, nVerres: verres.length });
-  geo.tickets.forEach((b, i) => ticket(c, b, e.commandes[i], i, arrivee(e.commandes[i], e.t)));
+  const verres = e.machines[e.vue] || [], geo = geometrie(l, h, { vue: e.vue, centre: e.centre, nCommandes: Math.max(e.places || 0, e.commandes.length), nVerres: verres.length });
+  geo.tickets.forEach((b, i) => e.commandes[i] && ticket(c, b, e.commandes[i], i, arrivee(e.commandes[i], e.t)));
   geo.rails.forEach(r => rail(c, r));
   geo.machines.forEach(m => machine(c, m.x, m.l, m.haut, m.bas));
   geo.verres.forEach((b, i) => verre(c, b, verres[i], e.t, { choisi: e.choisi === i, jeter: e.aJeter === i }));
@@ -296,6 +296,12 @@ function perdu(t) { const q = t % 5.5; return q < 2 ? { mix: DEMO, etat: 'pret',
 export function variante(c, l, h, k, t) {
   const b = { x: l * 0.2, y: h * 0.06, l: l * 0.6, h: h * 0.88 }, q = t % 4;
   if (k < 3) return verre(c, b, k === 0 ? cycle(t) : k === 1 ? perdu(t) : q < 2 ? { mix: DEMO, etat: 'prep', p: q / 2 } : { mix: DEMO, etat: 'rate', d: q - 2 }, t);
+  if (k === 3 || k === 4) {   // Survie : à l'échelle d'un écran de 390 px de large
+    const e = l / 390, H = h / e; c.save(); c.scale(e, e);
+    if (k === 3) { const p = t % 3.4; if (p < 1.9) viePerdue(c, 390, H, { q: p / 1.9, reste: 2 - Math.floor(t / 3.4) % 2, ou: ' à droite', y: H / 2 }) }
+    else { const p = t % 6; c.scale(1, 1.6); jauge(c, 390, Math.min(15, 10 + p * 1.25), 15, p > 4 && p < 5.5 ? { q: (p - 4) / 1.5, mot: '★ Niveau 3 · un niveau sauté' } : null) }
+    return c.restore();
+  }
   if (k >= 100 && k < 200) return verre(c, b, [{ mix: {}, etat: 'vide' }, { mix: DEMO, etat: 'compose' }, { mix: DEMO, etat: 'prep', p: 0.6 }, { mix: DEMO, etat: 'pret', p: 0.7 }, { mix: DEMO, etat: 'pret', p: 0.2 }, { mix: DEMO, etat: 'rate', deborde: true }, { mix: DEMO, etat: 'rate' }][k - 100], t);
   if (k === 200) { [{ cafe: 1 }, { lait: 2 }, DEMO].forEach((m, i) => ticket(c, { x: l * (0.05 + i * 0.31), y: h * 0.2, l: l * 0.28, h: h * 0.6 }, m, i)); rail(c, { x: l * 0.02, y: h * 0.2 - 11, l: l * 0.96 }); return }
   const g = { x: l * 0.06, y: h * 0.06, l: l * 0.42, h: h * 0.88 };
@@ -334,3 +340,35 @@ export function decor(c, l, h, t) {
 
 // L'objet des vies : une tasse sur sa soucoupe, dans un carré de 24 × 24.
 export const VIE = 'M3 6h13.5v1.6h1.3a3.4 3.4 0 0 1 0 6.8h-1.7A5.6 5.6 0 0 1 11 18H8.5A5.5 5.5 0 0 1 3 12.5zM16.5 9.6v2.8h1.3a1.4 1.4 0 0 0 0-2.8zM2.5 19.5H17v1.7H2.5z';
+
+// ---------- Survie ----------
+// Jauge du niveau, en haut de l'écran : un cran par verre servi. fait : crans remplis (peut être fractionnaire) ; passage : { q (0 à 1), mot } quand un niveau est franchi.
+export function jauge(c, l, fait, total, passage = null) {
+  const ouvre = passage ? doux(passage.q / 0.15) * (1 - doux((passage.q - 0.85) / 0.15)) : 0, H = 6 + 20 * ouvre, g = 2, L = (l - 8 - (total - 1) * g) / total;
+  c.save(); c.fillStyle = 'rgba(16,8,5,.92)'; c.fillRect(0, 0, l, H + 2);
+  for (let i = 0; i < total; i++) { const x = 4 + i * (L + g), q = passage ? 1 : borne(fait - i);
+    c.fillStyle = 'rgba(255,227,184,.22)'; c.fillRect(x, 1, L, H - 1); if (q > 0) { c.fillStyle = passage ? '#ffd166' : LANCER; c.fillRect(x, 1, L * q, H - 1) } }
+  if (passage) { c.globalAlpha = doux(ouvre * 2 - 1); c.fillStyle = '#ffd166'; c.fillRect(4, 1, l - 8, H - 1); texte(c, passage.mot, l / 2, H / 2 + 1, 17, '#2a1608', 700, l - 24) }
+  c.restore();
+}
+
+// Une vie perdue : bord rouge du côté de la machine en cause, les tasses des vies, et celle qu'on perd se renverse et se casse. q : 0 à 1 ; reste : vies restantes ; ou : la machine en cause ; y : centre du panneau.
+const TASSE = typeof Path2D === 'undefined' ? null : new Path2D(VIE);
+export function viePerdue(c, l, h, { q, reste, total = 3, ou = '', y = h * 0.42 }) {
+  const a = Math.min(1, q / 0.08, (1 - q) / 0.12), b = Math.min(70, l * 0.18); c.save(); c.globalAlpha = Math.max(0, a);
+  c.fillStyle = 'rgba(10,4,3,.5)'; c.fillRect(0, 0, l, h);
+  for (const g of [true, false]) { const force = !ou || ou.includes('gauche') === g; c.save(); c.globalAlpha *= force ? 0.8 : 0.25; c.fillStyle = lin(c, g ? 0 : l, 0, g ? b : l - b, 0, [0, ERR], [1, ERR + '00']); c.fillRect(g ? 0 : l - b, 0, b, h); c.restore() }   // plus fort du côté de la machine en cause
+  const H = 172, L = Math.min(l - 44, 330), x = (l - L) / 2; y = Math.max(H / 2 + 14, Math.min(h - H / 2 - 10, y));
+  rr(c, x, y - H / 2, L, H, 22); c.fillStyle = 'rgba(16,8,5,.95)'; c.fill(); c.lineWidth = 3; c.strokeStyle = ERR; c.stroke();
+  const k = 2.1, pas = 72;
+  for (let i = 0; i < total; i++) { c.save(); c.translate(l / 2 + (i - (total - 1) / 2) * pas, y - 42); c.scale(k, k);
+    if (i !== reste) { if (i < reste) { c.fillStyle = COULEURS.jeu; c.translate(-11, -13); c.fill(TASSE) } else { c.lineWidth = 1; c.strokeStyle = 'rgba(255,225,200,.45)'; c.translate(-11, -13); c.stroke(TASSE) } c.restore(); continue }
+    const chute = doux((q - 0.12) / 0.2), casse = doux((q - 0.32) / 0.22);   // elle bascule, puis se casse en deux ; son contour reste
+    c.save(); c.translate(-11, -13); c.globalAlpha *= casse; c.lineWidth = 1; c.strokeStyle = 'rgba(255,225,200,.45)'; c.stroke(TASSE); c.restore();
+    c.save(); c.globalAlpha *= casse * (1 - doux((q - 0.7) / 0.2)) * 0.95; c.fillStyle = '#6b3d1e'; c.beginPath(); c.ellipse(4, 9.5, 13 * casse, 2.2 * casse, 0, 0, 7); c.fill(); c.restore();   // le café renversé
+    for (const cote of [-1, 1]) { c.save(); c.globalAlpha *= 1 - doux((q - 0.62) / 0.25); c.translate(cote * 5 * casse, 5 * casse * casse); c.rotate(0.55 * chute + cote * 0.5 * casse);
+      c.beginPath(); c.moveTo(0, -16); c.lineTo(1.6, -6); c.lineTo(-1.6, -1); c.lineTo(1.4, 4); c.lineTo(0, 14); c.lineTo(cote * 20, 14); c.lineTo(cote * 20, -16); c.closePath(); c.clip(); c.translate(-11, -13); c.fillStyle = COULEURS.jeu; c.fill(TASSE); c.restore() }
+    c.restore() }
+  texte(c, reste ? '✕ Vie perdue' : '✕ Dernière vie perdue', l / 2, y + 20, reste ? 28 : 24, TXT, 700, L - 30);
+  texte(c, `Débordé${ou}${reste ? ` · ${reste > 1 ? `il en reste ${reste}` : 'il en reste une'}` : ''}`, l / 2, y + 55, 17, '#ffd9a0', 500, L - 26); c.restore();
+}
