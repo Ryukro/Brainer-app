@@ -23,6 +23,7 @@ const SOURCES = [
   '../../jeux/derive/jeu.js',
   '../../jeux/douane/jeu.js',
   '../../jeux/engrenages/jeu.js',
+  '../../jeux/filon/jeu.js',
   '../../jeux/grelons/jeu.js',
   '../../jeux/katana/jeu.js',
   '../../jeux/maree/jeu.js',

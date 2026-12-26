@@ -13,6 +13,7 @@
   "derive": "0.1.1",
   "douane": "0.2.1",
   "engrenages": "0.1.1",
+  "filon": "0.1.1",
   "grelons": "0.2.3",
   "katana": "0.2.0",
   "maree": "0.1.0",
@@ -20,8 +21,8 @@
   "passe-passe": "0.1.1",
   "tir-forain": "0.5.3",
   "tirelire": "0.3.0",
-  "trampolines": "0.1.3"
+  "trampolines": "0.1.4"
  },
- "empreinte": "90b04f159aa3",
- "date": "2026-12-26T15:08:46+00:00"
+ "empreinte": "8f085638df3e",
+ "date": "2026-12-26T20:35:25+00:00"
 }
