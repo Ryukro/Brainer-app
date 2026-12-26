@@ -38,21 +38,21 @@ export function fanion(c, x, y, r) {   // diplomatique : fanion à queue d'arond
 
 // ---------- Une marchandise, centrée en (x, y), de côté T ----------
 function corps(c, forme, T, P, rayures) {
-  const m = T / 2, e = T * 0.03; c.lineJoin = 'round';
+  const m = T / 2, e = T * 0.03, fondu = c.globalAlpha; c.lineJoin = 'round';
   const g = c.createLinearGradient(-m, -m, m, m); g.addColorStop(0, P.clair); g.addColorStop(0.35, P.base); g.addColorStop(1, P.fonce);
   const contour = () => { if (forme === 'caisse') rr(c, -m, -m, T, T, T * 0.06); else { c.beginPath(); c.moveTo(-m * 0.66, -m); c.lineTo(m * 0.66, -m); c.bezierCurveTo(m * 1.06, -m * 0.45, m * 1.06, m * 0.45, m * 0.66, m); c.lineTo(-m * 0.66, m); c.bezierCurveTo(-m * 1.06, m * 0.45, -m * 1.06, -m * 0.45, -m * 0.66, -m); c.closePath() } };
   contour(); c.fillStyle = g; c.fill(); c.save(); c.clip();
   if (rayures) { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = T * 0.055; for (let i = -6; i < 7; i++) { c.beginPath(); c.moveTo(i * T * 0.18 - m, m); c.lineTo(i * T * 0.18 + m, -m); c.stroke() } }
-  c.strokeStyle = P.bord; c.globalAlpha = 0.5; c.lineWidth = Math.max(1, e * 0.6);
+  c.strokeStyle = P.bord; c.globalAlpha = fondu * 0.5; c.lineWidth = Math.max(1, e * 0.6);
   if (forme === 'caisse') {
     for (let i = 1; i < 5; i++) { c.beginPath(); c.moveTo(-m, -m + i * T / 5); c.lineTo(m, -m + i * T / 5); c.stroke() }
-    c.globalAlpha = 1; const b = T * 0.13;
+    c.globalAlpha = fondu; const b = T * 0.13;
     for (const s of [-1, 1]) { c.fillStyle = P.base; c.fillRect(s < 0 ? -m : m - b, -m, b, T); c.fillStyle = P.clair; c.fillRect(-m, s < 0 ? -m : m - b, T, b * 0.94);
       c.strokeStyle = P.bord; c.lineWidth = e * 0.5; c.strokeRect(s < 0 ? -m : m - b, -m, b, T); c.strokeRect(-m, s < 0 ? -m : m - b, T, b) }
     c.fillStyle = P.bord; for (const a of [-1, 1]) for (const b2 of [-1, 1]) { c.beginPath(); c.arc(a * (m - b / 2), b2 * (m - b / 2), T * 0.02, 0, TAU); c.fill() }
   } else {
     for (const k of [-0.55, -0.2, 0.2, 0.55]) { c.beginPath(); c.moveTo(k * m * 0.75, -m); c.quadraticCurveTo(k * m * 1.35, 0, k * m * 0.75, m); c.stroke() }
-    c.globalAlpha = 1; for (const y of [-0.8, -0.42, 0.42, 0.8]) { c.fillStyle = '#3b3f46'; c.fillRect(-m, y * m - T * 0.035, T, T * 0.07); c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(-m, y * m - T * 0.035, T, T * 0.016) }
+    c.globalAlpha = fondu; for (const y of [-0.8, -0.42, 0.42, 0.8]) { c.fillStyle = '#3b3f46'; c.fillRect(-m, y * m - T * 0.035, T, T * 0.07); c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(-m, y * m - T * 0.035, T, T * 0.016) }
   }
   c.restore(); contour(); c.strokeStyle = P.bord; c.lineWidth = e; c.stroke();
 }
@@ -126,38 +126,61 @@ export { K as marchandise };
 const DEFILE = [K('rouge', 'caisse', 'grande'), K('bleu', 'tonneau', 'grande', 's'), K('bleu', 'caisse', 'petite'), K('rouge', 'tonneau', 'grande', '!'), K('bleu', 'caisse', 'grande', 'sd'), K('rouge', 'tonneau', 'petite')];
 
 // ---------- Tableau des ordres du jour ----------
+// En haut, une large bande : l'ordre de tri, seul à changer. Dessous, trois colonnes fixes : scellé, suspect, diplomatique ; vides tant que l'ordre n'existe pas.
 const PAIRES = { couleur: [K('rouge', 'caisse', 'petite'), K('bleu', 'caisse', 'petite'), 'Rouge', 'Bleu'], forme: [K('gris', 'caisse', 'petite'), K('gris', 'tonneau', 'petite'), 'Caisse', 'Tonneau'], taille: [K('gris', 'caisse', 'grande'), K('gris', 'caisse', 'petite'), 'Grande', 'Petite'] };
-export const LIGNE = 34;
-function ligneTri(c, x, y, w, tri, rayures) {
-  let [a, b, na, nb] = PAIRES[tri.critere]; if (tri.inverse) [a, b, na, nb] = [b, a, nb, na];
-  const e = tri.critere === 'taille' ? 0.175 : 0.27, o = { echelle: e, ombre: false, rayures }, m = y + LIGNE / 2;
-  fleche(c, x + 14, m, 3, 8, ENCRE); caisse(c, x + 42, m, a, o); texte(c, na, x + 62, m + 1, 15, ENCRE);
-  fleche(c, x + w - 14, m, 1, 8, ENCRE); caisse(c, x + w - 42, m, b, o); texte(c, nb, x + w - 62, m + 1, 15, ENCRE, 'right');
-  c.fillStyle = 'rgba(38,34,26,.3)'; c.fillRect(x + w / 2 - 0.75, y + 7, 1.5, LIGNE - 14);
+const BANDE = 62, COLONNE = 92, POSE = 0.8, ORANGE = '#ffd21f';
+export const H_TABLEAU = BANDE + COLONNE + 18;
+const paire = tri => { const [a, b, na, nb] = PAIRES[tri.critere]; return tri.inverse ? [b, a, nb, na] : [a, b, na, nb] };
+const titreTri = tri => `TRI PAR ${tri.critere.toUpperCase()}`;
+function bandeTri(c, x, y, w, tri, rayures) {   // gauche | droite : flèche, dessin, mot
+  const [a, b, na, nb] = paire(tri), o = { echelle: tri.critere === 'taille' ? 0.24 : 0.37, ombre: false, rayures }, m = y + 40, px = w < 300 ? 14 : 18;   // plus petit dans le tutoriel
+  texte(c, titreTri(tri), x + w / 2, y + 12, 12, '#6b5c3c', 'center', 700);
+  fleche(c, x + 17, m, 3, 11, ENCRE); caisse(c, x + 49, m, a, o); texte(c, na, x + 72, m + 1, px, ENCRE, 'left', 700);
+  fleche(c, x + w - 17, m, 1, 11, ENCRE); caisse(c, x + w - 49, m, b, o); texte(c, nb, x + w - 72, m + 1, px, ENCRE, 'right', 700);
+  c.fillStyle = 'rgba(38,34,26,.3)'; c.fillRect(x + w / 2 - 0.75, y + 24, 1.5, BANDE - 30);
 }
-// ordres : 1 à 4 ; change : { avant, p } pendant un nouvel ordre de tri ; variante : 'tampon' ou 'feuille'
-export function tableau(c, x, y, w, { tri, ordres, change = null, variante = 'tampon', rayures = false }) {
-  const H = 24 + ordres * LIGNE + 6; c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 12; c.shadowOffsetY = 4; c.fillStyle = '#5a4028'; rr(c, x, y, w, H, 10); c.fill(); c.restore();
-  c.fillStyle = PAPIER; rr(c, x + 5, y + 5, w - 10, H - 10, 5); c.fill(); texte(c, 'ORDRES DU JOUR', x + w / 2, y + 16, 12, '#6b5c3c', 'center');
-  const X = x + 8, W = w - 16, y0 = y + 25;
-  for (let i = 0; i < ordres; i++) { if (i) { c.fillStyle = 'rgba(38,34,26,.18)'; c.fillRect(X, y0 + i * LIGNE, W, 1) }
-    const m = y0 + i * LIGNE + LIGNE / 2;
-    if (i === 1) { sceau(c, X + 17, m, 12); texte(c, 'Scellé : quai opposé', X + 38, m + 1, 15, ENCRE) }
-    if (i === 2) { danger(c, X + 17, m, 11); texte(c, 'Suspect : toujours à la fouille', X + 38, m + 1, 15, ENCRE); fleche(c, X + W - 14, m, 0, 8, ENCRE) }
-    if (i === 3) { fanion(c, X + 17, m, 11); texte(c, 'Diplomatique : ignore le scellé', X + 38, m + 1, 15, ENCRE) } }
-  c.save(); c.beginPath(); c.rect(X, y0, W, LIGNE); c.clip();
-  if (!change) ligneTri(c, X, y0, W, tri, rayures);
-  else { const p = change.p; c.fillStyle = '#fff3a6'; c.globalAlpha = 1 - lisse((p - 0.75) / 0.25); c.fillRect(X, y0, W, LIGNE); c.globalAlpha = 1;
-    if (variante === 'feuille') { const q = lisse(p / 0.5); ligneTri(c, X, y0 - q * LIGNE, W, change.avant, rayures); ligneTri(c, X, y0 + (1 - q) * LIGNE, W, tri, rayures) }
-    else ligneTri(c, X, y0, W, p < 0.32 ? change.avant : tri, rayures) }
+function opposes(c, x, y, s) { fleche(c, x - s * 0.1, y - s * 0.55, 1, s * 0.72, ENCRE); fleche(c, x + s * 0.1, y + s * 0.55, 3, s * 0.72, ENCRE) }
+const SPECIAUX = [
+  ['Scellé', 'quai opposé', (c, x, y) => sceau(c, x, y, 17), (c, x, y) => opposes(c, x, y, 16)],
+  ['Suspect', 'à la fouille', (c, x, y) => danger(c, x, y, 15), (c, x, y) => fleche(c, x, y, 0, 15, ENCRE)],
+  ['Diplomatique', 'ignore le scellé', (c, x, y) => fanion(c, x, y, 15), (c, x, y) => { sceau(c, x, y, 14); c.strokeStyle = ROUGE; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - 15, y + 15); c.lineTo(x + 15, y - 15); c.stroke(); c.lineCap = 'butt' }]
+];
+// ordres : 1 à 4 ; change : { avant, p } pendant un nouvel ordre ; bandeSeule : tutoriel. Renvoie la hauteur.
+export function tableau(c, x, y, w, { tri, ordres, change = null, rayures = false, bandeSeule = false }) {
+  const H = bandeSeule ? BANDE + 12 : H_TABLEAU, p = change ? change.p : 1, X = x + 6, W = w - 12, Y = y + 6;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 12; c.shadowOffsetY = 4; c.fillStyle = '#5a4028'; rr(c, x, y, w, H, 12); c.fill(); c.restore();
+  c.fillStyle = PAPIER; rr(c, X, Y, W, BANDE, 7); c.fill();
+  c.save(); rr(c, X, Y, W, BANDE, 7); c.clip();
+  if (!change) bandeTri(c, X, Y, W, tri, rayures);
+  else {   // l'ancien tri s'efface sur fond jaune ; le nouveau apparaît quand l'affiche arrive
+    c.fillStyle = ORANGE; c.globalAlpha = p < POSE ? lisse(p / 0.12) : 1 - lisse((p - POSE - 0.08) / 0.12); c.fillRect(X, Y, W, BANDE);
+    c.globalAlpha = p < POSE ? 1 - lisse(p / 0.14) : 1; bandeTri(c, X, Y, W, p < POSE ? change.avant : tri, rayures); c.globalAlpha = 1;
+  }
   c.restore();
-  if (change && variante === 'tampon') { const p = change.p, d = p < 0.32 ? lisse(p / 0.32) : 1 - lisse((p - 0.4) / 0.3); if (p < 0.7) outil(c, x + w / 2, y0 + LIGNE / 2 - (1 - d) * 70, 1.5, cl(d * 3)) }
+  if (!bandeSeule) { const g = 5, L = (W - 2 * g) / 3, y1 = Y + BANDE + 6;
+    SPECIAUX.forEach(([nom, effet, icone, action], i) => { const x1 = X + i * (L + g), cx = x1 + L / 2;
+      if (i + 2 > ordres) { c.strokeStyle = 'rgba(246,237,214,.28)'; c.lineWidth = 1.5; c.setLineDash([5, 5]); rr(c, x1 + 1, y1 + 1, L - 2, COLONNE - 2, 7); c.stroke(); c.setLineDash([]); return }
+      c.fillStyle = PAPIER; rr(c, x1, y1, L, COLONNE, 7); c.fill();
+      icone(c, cx - 23, y1 + 27); action(c, cx + 23, y1 + 27);
+      texte(c, nom, cx, y1 + 59, 15, ENCRE, 'center', 700); texte(c, effet, cx, y1 + 77, 13, '#4d4430', 'center', 500) }) }
   return H;
 }
-function outil(c, x, y, s, alpha) {   // le tampon, posé sur sa base en (x, y)
-  c.save(); c.globalAlpha *= alpha; c.translate(x, y); c.scale(s * 1.6, s * 1.6); c.translate(-12, -22); const p = new Path2D(VIE); c.fillStyle = '#7a3f1c'; c.fill(p); c.strokeStyle = '#2b1307'; c.lineWidth = 0.7; c.stroke(p); c.restore();
-}
 
+// ---------- Nouvel ordre de tri : une grande affiche au centre, qui file se ranger dans le tableau (choix de Ryukro, 26/12/2026) ----------
+// À dessiner après le tableau. p de 0 à 1 ; haut : début de l'assombrissement, cy : centre de l'affiche, echelle : pour les petites scènes.
+export function changement(c, l, h, { avant, tri, p, rayures = false, haut = geometrie(l, h).porte - 6, cy = geometrie(l, h).cy, echelle = 1 }) {
+  const w = Math.min(l / echelle - 56, 306), H = 186, yb = 14 + BANDE / 2, vol = lisse((p - 0.62) / 0.2), entree = lisse(p / 0.12), z = echelle * ((1.35 - 0.35 * entree) * (1 - vol) + vol * 0.42);
+  c.fillStyle = `rgba(6,10,20,${0.55 * entree * (1 - vol)})`; c.fillRect(0, haut, l, h);
+  if (p >= 0.84) return;
+  c.save(); c.globalAlpha *= entree * (1 - lisse((p - 0.78) / 0.06)); c.translate(l / 2, cy + (yb - cy) * vol); c.rotate(-0.03 * (1 - vol)); c.scale(z, z); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 24;
+  c.fillStyle = PAPIER; rr(c, -w / 2, -H / 2, w, H, 14); c.fill(); c.shadowColor = 'transparent'; c.fillStyle = ORANGE; c.beginPath(); c.roundRect(-w / 2, -H / 2, w, 46, [14, 14, 0, 0]); c.fill();
+  texte(c, avant.critere === tri.critere ? 'CÔTÉS INVERSÉS' : 'NOUVEL ORDRE', 0, -H / 2 + 24, 22, ENCRE, 'center', 700); texte(c, titreTri(tri), 0, -H / 2 + 62, 14, '#6b5c3c', 'center', 700); grandePaire(c, w, 16, tri, { rayures, ombre: false }); c.restore();
+}
+function grandePaire(c, w, y, tri, o) {
+  const [a, b, na, nb] = paire(tri), e = tri.critere === 'taille' ? 0.42 : 0.64;
+  for (const [s, k, n] of [[-1, a, na], [1, b, nb]]) { caisse(c, s * w * 0.2, y, k, { ...o, echelle: e }); fleche(c, s * (w / 2 - 22), y, s < 0 ? 3 : 1, 16, ENCRE); texte(c, n, s * w * 0.2, y + 50, 20, ENCRE, 'center', 700) }
+  c.fillStyle = 'rgba(38,34,26,.3)'; c.fillRect(-0.75, y - 30, 1.5, 88);
+}
 // ---------- Retours ----------
 export function cachet(c, x, y, mot, col, p, px = 30) {   // empreinte : arrive grande, s'écrase, reste
   const e = 1 + (1 - lisse(p / 0.25)) * 0.9; c.save(); c.translate(x, y); c.rotate(-0.2); c.scale(e, e); c.globalAlpha *= cl(p / 0.15); c.font = `700 ${px}px ${POLICE}`; const w = c.measureText(mot).width + px * 0.8;
@@ -168,6 +191,11 @@ export function marque(c, x, y, ok, mot, px, alpha = 1) {
 }
 export function annonce(c, x, y, mot, col, alpha = 1, px = 30, police = POLICE) {
   if (alpha <= 0) return; c.save(); c.globalAlpha *= alpha; c.font = `700 ${px}px ${police}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = '#0a1322'; c.lineWidth = px * 0.26; c.strokeText(mot, x, y); c.fillStyle = col; c.fillText(mot, x, y); c.restore();
+}
+export function compteur(c, l, h, n, but) {   // Niveaux : marchandises validées, en bas de la zone
+  const w = Math.min(l - 48, 300), x = (l - w) / 2, y = h - 52; c.fillStyle = 'rgba(8,13,24,.88)'; rr(c, x, y, w, 26, 13); c.fill();
+  if (n > 0) { c.save(); rr(c, x, y, w, 26, 13); c.clip(); c.fillStyle = '#1f7a4d'; c.fillRect(x, y, w * n / but, 26); c.restore() }
+  c.strokeStyle = 'rgba(247,232,90,.8)'; c.lineWidth = 1.5; rr(c, x, y, w, 26, 13); c.stroke(); texte(c, `${n} / ${but}`, l / 2, y + 14, 16, '#ffffff', 'center', 700);
 }
 export function delai(c, G, q) {   // Contrebande : temps restant, sous la marchandise
   c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(G.cx - 75, G.cy + 98, 150, 8); c.fillStyle = q < 0.3 ? '#ff8f80' : JAUNE; c.fillRect(G.cx - 75, G.cy + 98, 150 * cl(q), 8);
@@ -185,7 +213,7 @@ export function sortie(c, x, y, k, effet, p, sens, D, o = {}) {
 // ---------- Tutoriel et vignette ----------
 function scenePort(c, l, h, t, sens, fouille) { ciel(c, l, h, h * 0.42, t); c.fillStyle = '#474e5c'; c.fillRect(0, h * 0.56, l, h); c.fillStyle = '#262a32'; rr(c, l / 2 - 52, h * 0.56 + 12, 104, h, 8); c.fill();
   for (const d of fouille ? [3, 1, 0] : [3, 1]) { const [x, y] = d ? [d === 3 ? 26 : l - 26, h * 0.7] : [l / 2 + 74, h * 0.47]; c.fillStyle = sens === d ? JAUNE : 'rgba(12,18,32,.85)'; rr(c, x - 17, y - 21, 34, 42, 9); c.fill(); c.strokeStyle = JAUNE; c.lineWidth = 2; c.stroke(); fleche(c, x, y, d, 11, sens === d ? ENCRE : JAUNE) } }
-function passage(c, l, h, u, k, sens) { const x = l / 2, y = h * 0.7, o = { echelle: Math.min(0.62, h / 330) }; if (u < 0.3) caisse(c, x, y + (1 - lisse(u / 0.3)) * h * 0.5, k, o); else if (u < 1.15) caisse(c, x, y, k, o); else sortie(c, x, y, k, 'emporte', cl((u - 1.15) / 0.45), sens, sens ? l * 0.45 : h * 0.4, o) }
+function passage(c, l, h, u, k, sens) { const x = l / 2, y = h * 0.73, o = { echelle: Math.min(0.62, h / 330) }; if (u < 0.3) caisse(c, x, y + (1 - lisse(u / 0.3)) * h * 0.5, k, o); else if (u < 1.15) caisse(c, x, y, k, o); else sortie(c, x, y, k, 'emporte', cl((u - 1.15) / 0.45), sens, sens ? l * 0.45 : h * 0.4, o) }
 const TUTO = [
   [[K('rouge', 'caisse', 'grande'), 3], [K('bleu', 'tonneau', 'grande'), 1]],
   [[K('rouge', 'caisse', 'grande', 's'), 1], [K('bleu', 'caisse', 'grande', '!'), 0], [K('rouge', 'tonneau', 'grande', 'sd'), 3]],
@@ -193,11 +221,11 @@ const TUTO = [
 export function sceneTuto(c, l, h, i, t) {
   if (i < 2) { const s = TUTO[i], u = t % (1.8 * s.length), n = Math.floor(u / 1.8), v = u % 1.8, [k, sens] = s[n]; scenePort(c, l, h, t, v > 0.8 ? sens : null, i > 0); passage(c, l, h, v, k, sens); 
     if (i === 0) tableauMini(c, l, { tri: { critere: 'couleur' }, ordres: 1 }); else etiquette(c, l, k); return }
-  const u = t % 4, A = { critere: 'couleur' }, B = { critere: 'forme', inverse: true }, k = K('rouge', 'caisse', 'grande'), v = u < 1.8 ? u : u - 2.2, sens = u < 1.8 ? 3 : 1;
+  const u = t % 4.7, A = { critere: 'couleur' }, B = { critere: 'forme', inverse: true }, k = K('rouge', 'caisse', 'grande'), v = u < 1.6 ? u : u - 2.9, sens = u < 1.6 ? 3 : 1, tri = u < 1.6 ? A : B, change = u >= 1.6 && u < 2.9 ? { avant: A, p: (u - 1.6) / 1.3 } : null;
   scenePort(c, l, h, t, v > 0.8 ? sens : null, false); if (v >= 0) passage(c, l, h, v, k, sens);
-  tableauMini(c, l, { tri: u < 1.4 ? A : B, ordres: 1, change: u > 1.4 && u < 2.3 ? { avant: A, p: (u - 1.4) / 0.9 } : null });
+  tableauMini(c, l, { tri, ordres: 1, change }); if (change) changement(c, l, h, { ...change, tri, haut: 84, cy: h * 0.67, echelle: Math.min(0.72, h / 310) });
 }
-function tableauMini(c, l, o) { const w = Math.min(l - 20, 300); tableau(c, (l - w) / 2, 8, w, o) }
+function tableauMini(c, l, o) { const w = Math.min(l - 20, 300); tableau(c, (l - w) / 2, 6, w, { ...o, bandeSeule: true }) }
 function etiquette(c, l, k) { const [f, mot] = k.suspect ? [danger, 'Suspect : à la fouille'] : k.diplo ? [fanion, 'Diplomatique : ignore le scellé'] : [sceau, 'Scellé : quai opposé']; const w = Math.min(l - 16, 276); c.fillStyle = PAPIER; rr(c, (l - w) / 2, 10, w, 38, 10); c.fill(); f(c, (l - w) / 2 + 21, 29, 12); texte(c, mot, (l - w) / 2 + 42, 30, 15, ENCRE) }
 export function vignette(c, l, h, t) {   // boucle de 3 s : une caisse part à gauche, une scellée à droite
   const u = t % 3, n = u < 1.5 ? 0 : 1, v = u % 1.5, k = n ? K('rouge', 'caisse', 'grande', 's') : K('rouge', 'caisse', 'grande'), sens = n ? 1 : 3, x = l / 2, y = h * 0.56, o = { echelle: 0.33 };

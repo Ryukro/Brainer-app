@@ -5,11 +5,12 @@ export { hasard };
 // Niveaux 1 à 20 : ord ordres affichés ; eti % de marchandises étiquetées ; chg marchandises entre deux ordres de tri ; del délai en Survie (s)
 export const NIVEAUX = [[1, 0, 20, 6], [2, 20, 20, 5.8], [2, 30, 16, 5.6], [2, 40, 14, 5.3], [3, 40, 14, 5.1], [3, 45, 12, 4.9], [3, 50, 10, 4.7], [3, 55, 9, 4.4], [4, 55, 9, 4.2], [4, 60, 8, 4],
   [4, 60, 8, 3.7], [4, 60, 7, 3.4], [4, 60, 7, 3.1], [4, 65, 6, 2.9], [4, 65, 6, 2.7], [4, 65, 6, 2.5], [4, 65, 5, 2.3], [4, 70, 5, 2.1], [4, 70, 4, 1.9], [4, 70, 4, 1.8]].map(([ord, eti, chg, del]) => ({ ord, eti, chg, del }));
-export const SEUILS = [120, 114, 110, 105, 92, 88, 84, 80, 73, 70];
-export const valeur = L => 1000 * L / SEUILS[Math.min(L, 10) - 1];   // points d'une réussite en Niveaux (affichés arrondis, cumulés exacts)
+export const A_VALIDER = 100;                      // Niveaux : marchandises à valider en 2 minutes, à tous les niveaux ; une erreur en retire une
+export const valeur = L => 1000 * L / A_VALIDER;   // points d'une marchandise validée : 10 × le niveau
+export const valider = (n, juste) => Math.min(A_VALIDER, Math.max(0, n + (juste ? 1 : -1)));
 export const TROP_TOT = 0.2;                       // geste plus rapide qu'une vraie réponse : ignoré (s)
 export const ENCHAINEMENT = 0.2, APRES_ERREUR = 0.55;   // avant la marchandise suivante (s)
-export const ANNONCE = 0.9;                        // nouvel ordre de tri, tapis et horloge arrêtés (s)
+export const ANNONCE = 1.3;                        // nouvel ordre de tri, tapis et horloge arrêtés (s)
 
 // Contrebande (Survie) : réussites par niveau, et niveau suivant. Montée rapide (REGLES.md §3) : un niveau sans vie perdue fait sauter le suivant, jusqu'au niveau 8.
 export const MONTEE = 25, NIVEAU_MAX = 20;

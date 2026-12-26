@@ -8,7 +8,7 @@ import { preparer, pointeur, charte } from '../../app/commun/canvas.js';   // br
 import { horloge } from '../../app/commun/horloge.js';
 import { niveauxEssai } from '../../app/commun/essai.js';
 
-const VERSION = '0.1.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.2.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const COULEUR = { nuit: '#f7e85a', jour: '#6e6500', contraste: '#f5e63d' };
 const PRET = 1.6, TEXTE = 0.64, GESTE = 30;   // « Prêt ? », le temps de lire le tableau (s) ; texte du retour (s) ; longueur du geste (px)
 const TOUCHES = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
@@ -26,6 +26,17 @@ function animer(canvas, peindre, pas = 0) {
   return { arreter: () => cancelAnimationFrame(raf) };
 }
 
+// Échelle de Niveaux changée en 0.2.0 (100 marchandises à valider) : un record venu d'une partie 0.1.x ne se compare
+// plus, il est remis à zéro (REGLES.md §6). Le nombre de parties et la meilleure série restent.
+try {
+  const cle = 'brainer.douane.stats.v2', st = JSON.parse(localStorage.getItem(cle) || 'null'); let change = false;
+  for (let n = 1; st && n <= 10; n++) {
+    const r = st.records?.[`niveaux-${n}`], P = (st.parties || []).filter(p => p.mode === 'niveaux' && p.niveau === n), ancienne = p => /^0\.1\./.test(p.version);
+    if (r?.score > 0 && P.some(p => ancienne(p) && p.score === r.score) && !P.some(p => !ancienne(p) && p.score === r.score)) { r.score = Math.max(0, ...P.filter(p => !ancienne(p)).map(p => p.score)); change = true }
+  }
+  if (change) localStorage.setItem(cle, JSON.stringify(st));
+} catch (e) {}
+
 function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
   const c = canvas.getContext('2d'), K = charte(canvas, { jeu: COULEUR.nuit }), survie = mode === 'survie', o = { rayures: !!daltonisme };
   const table = niveauxEssai('douane') || C.NIVEAUX, param = n => ({ ...C.NIVEAUX[n - 1], ...table[n - 1] });
@@ -36,7 +47,7 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
   let e = tirer(), tri = e.tri, ancien = null, rang = 0;   // marchandise, ordre de tri affiché, tri précédent, rang depuis le dernier ordre
   let visible = false, age = 0, attente = PRET, pret = true, annonce = 0;
   let sortie = null, banniere = null;                      // marchandise qui part et son texte ; annonce de niveau
-  let score = 0, serie = 0, justes = 0, sommeRt = 0, faits = 0, perte = false;
+  let valides = 0, serie = 0, justes = 0, sommeRt = 0, faits = 0, perte = false;
   const journal = [];
 
   const montrer = () => {
@@ -59,12 +70,15 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
       if (survie) {
         partir(true, d, `✓ +${Math.round(1000 / C.MONTEE)}`); signaler('reussite', { niveau: L });
         if (++faits >= C.MONTEE) monter();
-      } else { score += v; partir(true, d, `✓ +${Math.round(v)}`); signaler('reussite', { niveau: L, points: 0, score, serie }) }
+      } else {
+        valides = C.valider(valides, true); partir(true, d, `✓ +${v}`); signaler('reussite', { niveau: L, points: 0, score: valides * v, serie });
+        if (valides >= C.A_VALIDER) arret = true;   // objectif atteint : la dernière marchandise finit de partir, puis fin
+      }
     } else {
       if (ancien && d === C.reponse(e.k, ancien)) j.ancien = true;   // a suivi l'ordre de tri précédent
-      serie = 0; score = Math.max(0, score - v);
-      partir(false, d, survie ? '✕' : `✕ −${Math.round(v)}`);
-      signaler('erreur', survie ? {} : { score, serie: 0 });
+      serie = 0; valides = C.valider(valides, false);
+      partir(false, d, survie ? '✕' : `✕ −${v}`);
+      signaler('erreur', survie ? {} : { score: valides * v, serie: 0 });
       if (survie) perdreVie();
     }
   }
@@ -120,9 +134,11 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
       if (s && s.t < D.DUREE_SORTIE) D.sortie(c, G.cx, G.cy, s.k, s.ok ? 'tamponne' : 'refuse', s.t / D.DUREE_SORTIE, s.sens, s.sens ? l * 0.62 : G.cy - G.porte - 40, o);
       if (visible) { D.caisse(c, G.cx, G.cy + (1 - D.lisse(age / 0.16)) * (h - G.cy) * 0.6, e.k, o); if (survie) D.delai(c, G, 1 - age / param(L).del) }
     }
-    D.tableau(c, 12, 8, l - 24, { tri, ordres: ord, rayures: o.rayures, change: annonce ? { avant: ancien, p: 1 - annonce / C.ANNONCE } : null });
+    const change = annonce ? { avant: ancien, p: 1 - annonce / C.ANNONCE } : null;
+    D.tableau(c, 12, 8, l - 24, { tri, ordres: ord, rayures: o.rayures, change });
+    if (!survie) D.compteur(c, l, h, valides, C.A_VALIDER);
     if (enPause) return;
-    if (annonce) D.annonce(c, G.cx, G.cy, 'Nouvel ordre !', COULEUR.nuit, 1, 28, K.police);
+    if (change) D.changement(c, l, h, { ...change, tri, rayures: o.rayures });
     if (s) { const p = s.t / TEXTE; D.marque(c, G.cx, G.cy - 108 - p * 12, s.ok, s.texte, 26, 1 - D.lisse((p - 0.6) / 0.4)) }
     if (pret) D.annonce(c, G.cx, G.cy, 'Prêt ?', '#e8f1fb', 1, 34, K.police);
     if (banniere) {
@@ -134,8 +150,10 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
   function finir() {
     if (finie) return;
     finie = true; cancelAnimationFrame(raf);
-    const stats = [{ nom: 'Bien triées', valeur: String(justes) }, { nom: 'Temps moyen', valeur: justes ? `${(sommeRt / justes).toFixed(2).replace('.', ',')} s` : '—' }];
-    signaler('fin', { stats, journal: { v: VERSION, wh: [canvas.clientWidth, canvas.clientHeight], essai: table !== C.NIVEAUX, marchandises: journal.slice(-400) }, ...(survie ? {} : { score }) });
+    const moyen = { nom: 'Temps moyen', valeur: justes ? `${(sommeRt / justes).toFixed(2).replace('.', ',')} s` : '—' }, s = Math.ceil(temps.ecoule);
+    const stats = survie ? [{ nom: 'Bien triées', valeur: String(justes) }, moyen]
+      : [{ nom: 'Validées', valeur: `${valides} / ${C.A_VALIDER}` }, ...(valides >= C.A_VALIDER ? [{ nom: 'Terminé en', valeur: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }] : []), moyen];
+    signaler('fin', { stats, journal: { v: VERSION, wh: [canvas.clientWidth, canvas.clientHeight], essai: table !== C.NIVEAUX, marchandises: journal.slice(-400) }, ...(survie ? {} : { score: valides * v }) });
   }
 
   if (survie) signaler('niveau', { niveau: 1 });
@@ -143,7 +161,7 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
   return {
     pause() { enPause = true; doigt = null },
     reprendre() { enPause = false; avant = performance.now() },
-    terminer() { arret = true },   // plus de vie, ou niveau 20 franchi : la dernière marchandise finit de partir, puis fin
+    terminer() { arret = true },   // plus de vie ou niveau 20 franchi : la dernière marchandise finit de partir, puis fin
     arreter() {
       finie = true; cancelAnimationFrame(raf); removeEventListener('keydown', touche);
       canvas.removeEventListener('pointerdown', bas); canvas.removeEventListener('pointermove', bouge);
@@ -158,7 +176,7 @@ export default {
   id: 'douane',
   nom: 'Douane',
   categorie: 'ctl',
-  version: '0.1.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.2.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Tous les ordres comptent, en même temps.',
   couleur: COULEUR,
   vie: `<path d="${D.VIE}"/>`,
@@ -166,13 +184,13 @@ export default {
   tutoriel: [
     { titre: 'Trie la marchandise', texte: 'Glisse chaque marchandise vers le quai indiqué par les ordres du jour.', dessin: carte(0) },
     { titre: 'Les ordres s’ajoutent', texte: 'Scellé : quai opposé. Suspect : toujours à la fouille, en haut. Diplomatique : ignore le scellé.', dessin: carte(1) },
-    { titre: 'L’ordre de tri change', texte: 'Un coup de tampon, et le tri n’est plus le même. Une erreur coûte des points, ou une vie en Survie.', dessin: carte(2) }
+    { titre: 'L’ordre de tri change', texte: 'Une affiche annonce le nouveau tri : oublie l’ancien. Une erreur retire une marchandise validée, ou une vie en Survie.', dessin: carte(2) }
   ],
   modes: {
-    niveaux: { objectif: 'Maîtrises-tu ce niveau ? 2 min, une erreur retire des points.' },
+    niveaux: { objectif: `Maîtrises-tu ce niveau ? ${C.A_VALIDER} marchandises à valider en 2 min.` },
     survie: { nom: 'Contrebande', objectif: `Jusqu’où tiendras-tu ? Un niveau toutes les ${C.MONTEE} réussites. 3 vies.`, montee: C.MONTEE }
   },
-  niveaux: C.SEUILS.map((seuil, i) => ({ niveau: i + 1, seuil, ...C.NIVEAUX[i] })),
+  niveaux: C.NIVEAUX.slice(0, 10).map((p, i) => ({ niveau: i + 1, seuil: C.A_VALIDER, ...p })),
   decor: canvas => animer(canvas, D.decor),
   vignette: canvas => animer(canvas, D.vignette, 33),
   partie
