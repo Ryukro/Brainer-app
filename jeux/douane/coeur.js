@@ -2,18 +2,21 @@
 import { hasard, melanger, pioche } from '../../app/commun/hasard.js';
 export { hasard };
 
-// Niveaux 1 à 20 : ord ordres affichés ; eti % de marchandises étiquetées ; chg marchandises entre deux ordres de tri ; del délai en Survie (s)
-export const NIVEAUX = [[1, 0, 20, 6], [2, 20, 20, 5.8], [2, 30, 16, 5.6], [2, 40, 14, 5.3], [3, 40, 14, 5.1], [3, 45, 12, 4.9], [3, 50, 10, 4.7], [3, 55, 9, 4.4], [4, 55, 9, 4.2], [4, 60, 8, 4],
-  [4, 60, 8, 3.7], [4, 60, 7, 3.4], [4, 60, 7, 3.1], [4, 65, 6, 2.9], [4, 65, 6, 2.7], [4, 65, 6, 2.5], [4, 65, 5, 2.3], [4, 70, 5, 2.1], [4, 70, 4, 1.9], [4, 70, 4, 1.8]].map(([ord, eti, chg, del]) => ({ ord, eti, chg, del }));
+// Niveaux 1 à 20 : ord ordres affichés ; eti % de marchandises étiquetées ; chg marchandises entre deux ordres de tri ;
+// quo quota de Contrebande : marchandises à valider en 1 minute
+export const NIVEAUX = [[1, 0, 20, 20], [2, 20, 20, 21], [2, 30, 16, 22], [2, 40, 14, 23], [3, 40, 14, 24], [3, 45, 12, 26], [3, 50, 10, 27], [3, 55, 9, 28], [4, 55, 9, 29], [4, 60, 8, 30],
+  [4, 60, 8, 32], [4, 60, 7, 34], [4, 60, 7, 36], [4, 65, 6, 38], [4, 65, 6, 40], [4, 65, 6, 42], [4, 65, 5, 44], [4, 70, 5, 46], [4, 70, 4, 48], [4, 70, 4, 50]].map(([ord, eti, chg, quo]) => ({ ord, eti, chg, quo }));
 export const A_VALIDER = 100;                      // Niveaux : marchandises à valider en 2 minutes, à tous les niveaux ; une erreur en retire une
 export const valeur = L => 1000 * L / A_VALIDER;   // points d'une marchandise validée : 10 × le niveau
-export const valider = (n, juste) => Math.min(A_VALIDER, Math.max(0, n + (juste ? 1 : -1)));
+export const valider = (n, juste, but = A_VALIDER) => Math.min(but, Math.max(0, n + (juste ? 1 : -1)));
 export const TROP_TOT = 0.2;                       // geste plus rapide qu'une vraie réponse : ignoré (s)
 export const ENCHAINEMENT = 0.2, APRES_ERREUR = 0.55;   // avant la marchandise suivante (s)
 export const ANNONCE = 1.3;                        // nouvel ordre de tri, tapis et horloge arrêtés (s)
 
-// Contrebande (Survie) : réussites par niveau, et niveau suivant. Montée rapide (REGLES.md §3) : un niveau sans vie perdue fait sauter le suivant, jusqu'au niveau 8.
-export const MONTEE = 25, NIVEAU_MAX = 20;
+// Contrebande (Survie) : valider le quota du niveau en 1 minute, sinon une vie perdue et le même niveau recommence ; une erreur
+// retire une marchandise validée. Montée rapide (REGLES.md §3) : un niveau réussi du premier coup fait sauter le suivant, jusqu'au niveau 8.
+export const MINUTE = 60, NIVEAU_MAX = 20;
+export const quota = (L, table = NIVEAUX) => Math.max(1, Math.round({ ...NIVEAUX[L - 1], ...table[L - 1] }.quo));
 export const suivant = (L, sansPerte) => sansPerte && L + 2 <= 8 ? L + 2 : L + 1;
 
 // La règle du jeu. tri : { critere, inverse } ; k : { couleur, forme, taille, scelle, suspect, diplo }.

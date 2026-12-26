@@ -181,6 +181,54 @@ function grandePaire(c, w, y, tri, o) {
   for (const [s, k, n] of [[-1, a, na], [1, b, nb]]) { caisse(c, s * w * 0.2, y, k, { ...o, echelle: e }); fleche(c, s * (w / 2 - 22), y, s < 0 ? 3 : 1, 16, ENCRE); texte(c, n, s * w * 0.2, y + 50, 20, ENCRE, 'center', 700) }
   c.fillStyle = 'rgba(38,34,26,.3)'; c.fillRect(-0.75, y - 30, 1.5, 88);
 }
+// ---------- Contrebande : niveau franchi et vie perdue (choix de Ryukro, 26/12/2026) ----------
+// À dessiner par-dessus la scène, p de 0 à 1. Le tableau reste visible au-dessus.
+const VERTV = '#127443';
+const NEUFS = { 2: ['Scellé : quai opposé', sceau], 3: ['Suspect : à la fouille', danger], 4: ['Diplomatique : ignore le scellé', fanion] };
+function voile(c, l, h, G, a, col = '6,10,20') { c.fillStyle = `rgba(${col},${a})`; c.fillRect(0, G.porte - 6, l, h) }
+export function vieIcone(c, x, y, s, plein = true, col = JAUNE) { c.save(); c.translate(x, y); c.scale(s / 24, s / 24); c.translate(-12, -12); const q = new Path2D(VIE); if (plein) { c.fillStyle = col; c.fill(q) } c.strokeStyle = plein ? '#2b1307' : 'rgba(120,130,150,.9)'; c.lineWidth = 1; c.stroke(q); c.restore() }
+// Sous l'annonce de niveau : l'ordre spécial qui s'ajoute, ou le niveau sauté
+function precision(c, l, y, { ord, saute }, a) {
+  if (a <= 0 || !(ord || saute)) return; const w = Math.min(l - 40, 312); c.save(); c.globalAlpha *= a; c.fillStyle = PAPIER; rr(c, (l - w) / 2, y, w, 56, 12); c.fill();
+  if (ord) { const [mot, f] = NEUFS[ord]; texte(c, 'NOUVEL ORDRE SPÉCIAL', l / 2 + 18, y + 16, 12, '#6b5c3c', 'center', 700); f(c, (l - w) / 2 + 28, y + 29, 16); texte(c, mot, l / 2 + 18, y + 37, 16, ENCRE, 'center', 700) }
+  else { texte(c, 'DU PREMIER COUP', l / 2, y + 17, 12, VERTV, 'center', 700); texte(c, `Niveau ${saute} sauté`, l / 2, y + 37, 18, ENCRE, 'center', 700) } c.restore();
+}
+function visa(c, x, y, r, n, col, angle, p = 1) {   // tampon rond « NIVEAU n »
+  if (p <= 0) return; const e = 1 + (1 - lisse(p)) * 1.4; c.save(); c.globalAlpha *= cl(p * 3); c.translate(x, y); c.rotate(angle); c.scale(e, e); c.strokeStyle = col; c.lineWidth = r * 0.09; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.lineWidth = r * 0.04; c.beginPath(); c.arc(0, 0, r * 0.84, 0, TAU); c.stroke();
+  if (r > 34) { texte(c, 'NIVEAU', 0, -r * 0.42, r * 0.25, col, 'center', 700); texte(c, String(n), 0, r * 0.18, r * 0.86, col, 'center', 700) } else texte(c, String(n), 0, r * 0.06, r * 0.9, col, 'center', 700); c.restore();
+}
+export const D_PASSAGE = 1.9, D_VIE = 1.5;
+export function passageNiveau(c, l, h, { vers, but, ord = 0, saute = 0, p }) {   // le passeport s'ouvre, le visa du niveau s'écrase dessus, avec son quota
+  const G = geometrie(l, h), a = lisse(p / 0.12) * (1 - lisse((p - 0.88) / 0.12)), info = lisse((p - 0.4) / 0.12) * (1 - lisse((p - 0.88) / 0.12)), cy = G.cy - 20;
+  voile(c, l, h, G, 0.6 * a); const W = 146, H = 188, ouv = lisse(p / 0.2), choc = p > 0.32 ? Math.sin((p - 0.32) * 70) * 5 * (1 - cl((p - 0.32) / 0.12)) : 0;
+    c.save(); c.globalAlpha *= a; c.translate(l / 2, cy + choc + (1 - lisse(p / 0.15)) * 60);
+    c.fillStyle = '#7a1f2b'; rr(c, -5, -H / 2 - 6, W + 11, H + 12, 10); c.fill(); c.fillStyle = PAPIER; rr(c, 0, -H / 2, W, H, 6); c.fill();
+    c.save(); c.scale(-Math.max(0.03, ouv), 1); c.fillStyle = '#7a1f2b'; rr(c, -5, -H / 2 - 6, W + 11, H + 12, 10); c.fill(); c.fillStyle = '#efe4c8'; rr(c, 0, -H / 2, W, H, 6); c.fill(); c.restore();
+    if (ouv > 0.9) { texte(c, 'VISAS', -W / 2, -H / 2 + 18, 13, '#8a7a58', 'center', 700);
+      for (let i = 0; i < Math.min(6, vers - 1); i++) { const n = vers - 1 - i, s = saute === n; visa(c, -W + 38 + (i % 2) * 68, -H / 2 + 52 + Math.floor(i / 2) * 48, 20, n, s ? '#b8860b' : '#6d7f9c', i % 2 ? 0.2 : -0.15) } }
+    visa(c, W / 2, -12, 56, vers, VERTV, -0.16, (p - 0.24) / 0.09); c.globalAlpha *= info; texte(c, `Quota : ${but}`, W / 2, H / 2 - 20, 16, ENCRE, 'center', 700); c.restore();
+  precision(c, l, cy + 110, { ord, saute }, info);
+}
+
+// Le tampon, l'objet des vies, se fend et tombe. n sur but : le quota manqué ; reste : vies restantes (0 à 2)
+export function viePerdue(c, l, h, { n, but, reste, p }) {
+  const G = geometrie(l, h), a = lisse(p / 0.1) * (1 - lisse((p - 0.88) / 0.12)), cy = G.cy, q = cl((p - 0.24) / 0.5), tr = p < 0.24 ? Math.sin(p * 120) * 5 : 0;
+  voile(c, l, h, G, 0.6 * a, '40,6,6'); c.save(); c.globalAlpha *= a * (1 - lisse((q - 0.7) / 0.3));
+  for (const s of [-1, 1]) { c.save(); c.translate(l / 2 + tr + s * q * 46, cy - 44 + q * q * 60); c.rotate(s * q * 0.7); c.beginPath(); c.moveTo(0, -90); c.lineTo(10, -40); c.lineTo(-9, -12); c.lineTo(9, 18); c.lineTo(-5, 48); c.lineTo(0, 90); c.lineTo(s * 110, 90); c.lineTo(s * 110, -90); c.closePath(); c.clip(); vieIcone(c, 0, 0, 142, true, '#e0a92c'); c.restore() }
+  c.restore(); c.save(); c.globalAlpha *= a; annonce(c, l / 2, cy + 82, `Quota manqué : ${n} / ${but}`, '#ffffff', 1, 25);
+  annonce(c, l / 2, cy + 116, reste > 1 ? `Il reste ${reste} vies` : reste ? 'Dernière vie' : 'Plus de vie', '#ffb0a2', 1, 19); c.restore();
+}
+// Quota en cours, en bas de la zone : barre des validées, et repère du rythme qui avance avec la minute. Devant le repère : vert ; derrière : orange, puis rouge dans les 10 dernières secondes.
+export function rythme(c, l, h, { n, but, reste, minute = 60 }) {
+  const w = Math.min(l - 48, 300), x = (l - w) / 2, y = h - 52, vise = but * (1 - reste / minute), devant = n >= Math.floor(vise), X = x + w * cl(1 - reste / minute);
+  c.fillStyle = 'rgba(8,13,24,.9)'; rr(c, x, y, w, 26, 13); c.fill();
+  if (n > 0) { c.save(); rr(c, x, y, w, 26, 13); c.clip(); c.fillStyle = devant ? '#1f7a4d' : reste < 10 ? '#c02a1c' : '#b86400'; c.fillRect(x, y, w * cl(n / but), 26); c.restore() }
+  c.strokeStyle = devant ? 'rgba(247,232,90,.8)' : reste < 10 ? '#ff7a66' : '#ffae4a'; c.lineWidth = devant ? 1.5 : 2.5; rr(c, x, y, w, 26, 13); c.stroke();
+  c.fillStyle = '#ffffff'; c.strokeStyle = '#0a1322'; c.lineWidth = 2; c.beginPath(); c.moveTo(X, y + 1); c.lineTo(X - 8, y - 12); c.lineTo(X + 8, y - 12); c.closePath(); c.stroke(); c.fill(); c.fillRect(X - 1.5, y, 3, 26);
+  annonce(c, l / 2, y + 14, `${n} / ${but}`, '#ffffff', 1, 16);
+  annonce(c, Math.min(x + w - 16, Math.max(x + 16, X)), y - 22, `${Math.ceil(reste)} s`, reste < 10 ? '#ffb0a2' : '#ffffff', 1, 14);
+}
+
 // ---------- Retours ----------
 export function cachet(c, x, y, mot, col, p, px = 30) {   // empreinte : arrive grande, s'écrase, reste
   const e = 1 + (1 - lisse(p / 0.25)) * 0.9; c.save(); c.translate(x, y); c.rotate(-0.2); c.scale(e, e); c.globalAlpha *= cl(p / 0.15); c.font = `700 ${px}px ${POLICE}`; const w = c.measureText(mot).width + px * 0.8;
@@ -196,9 +244,6 @@ export function compteur(c, l, h, n, but) {   // Niveaux : marchandises validée
   const w = Math.min(l - 48, 300), x = (l - w) / 2, y = h - 52; c.fillStyle = 'rgba(8,13,24,.88)'; rr(c, x, y, w, 26, 13); c.fill();
   if (n > 0) { c.save(); rr(c, x, y, w, 26, 13); c.clip(); c.fillStyle = '#1f7a4d'; c.fillRect(x, y, w * n / but, 26); c.restore() }
   c.strokeStyle = 'rgba(247,232,90,.8)'; c.lineWidth = 1.5; rr(c, x, y, w, 26, 13); c.stroke(); texte(c, `${n} / ${but}`, l / 2, y + 14, 16, '#ffffff', 'center', 700);
-}
-export function delai(c, G, q) {   // Contrebande : temps restant, sous la marchandise
-  c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(G.cx - 75, G.cy + 98, 150, 8); c.fillStyle = q < 0.3 ? '#ff8f80' : JAUNE; c.fillRect(G.cx - 75, G.cy + 98, 150 * cl(q), 8);
 }
 // Sortie d'une marchandise : effet 'tamponne' (juste) et 'refuse' (erreur), retenus par Ryukro le 24/12/2026 ; 'emporte' (tutoriel, vignette) et 'chute' (écarté). p de 0 à 1, D distance
 export const DUREE_SORTIE = 0.5;

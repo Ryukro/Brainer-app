@@ -8,7 +8,7 @@ import { preparer, pointeur, charte } from '../../app/commun/canvas.js';   // br
 import { horloge } from '../../app/commun/horloge.js';
 import { niveauxEssai } from '../../app/commun/essai.js';
 
-const VERSION = '0.2.0';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
+const VERSION = '0.2.1';   // aussi écrite en clair dans l'objet exporté (vitrine.py)
 const COULEUR = { nuit: '#f7e85a', jour: '#6e6500', contraste: '#f5e63d' };
 const PRET = 1.6, TEXTE = 0.64, GESTE = 30;   // « Prêt ? », le temps de lire le tableau (s) ; texte du retour (s) ; longueur du geste (px)
 const TOUCHES = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
@@ -46,8 +46,9 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
   let raf = 0, avant = performance.now(), t = 0, enPause = false, arret = false, finie = false;
   let e = tirer(), tri = e.tri, ancien = null, rang = 0;   // marchandise, ordre de tri affiché, tri précédent, rang depuis le dernier ordre
   let visible = false, age = 0, attente = PRET, pret = true, annonce = 0;
-  let sortie = null, banniere = null;                      // marchandise qui part et son texte ; annonce de niveau
-  let valides = 0, serie = 0, justes = 0, sommeRt = 0, faits = 0, perte = false;
+  let sortie = null, scene = null;                         // marchandise qui part et son texte ; visa ou vie perdue, tapis arrêté
+  let vies = 3, reste = C.MINUTE; const paliers = [];      // Contrebande : temps restant du quota (s) ; tentatives, pour le journal
+  let valides = 0, serie = 0, justes = 0, sommeRt = 0, perte = false;
   const journal = [];
 
   const montrer = () => {
@@ -59,42 +60,47 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
     if (e.avant) { ancien = e.avant; rang = 0; annonce = C.ANNONCE } else montrer();
   };
   const partir = (ok, sens, texte) => { sortie = { k: e.k, t: 0, ok, sens, texte }; e = null; visible = false; attente = ok ? C.ENCHAINEMENT : C.APRES_ERREUR };
-  const perdreVie = () => { perte = true; if (vibrations) try { navigator.vibrate?.(140) } catch (er) {} signaler('vie') };
+  const but = () => (survie ? C.quota(L, table) : C.A_VALIDER);
 
   function repondre(d) {
-    if (enPause || finie || arret || !visible || age < C.TROP_TOT || d === 2) return;
+    if (enPause || finie || arret || scene || !visible || age < C.TROP_TOT || d === 2) return;
     const j = journal[journal.length - 1], ok = d === C.reponse(e.k, tri);
     j.ans = d; j.rt = +age.toFixed(3); j.res = ok ? 'ok' : 'err';
     if (ok) {
       serie++; justes++; sommeRt += age;
       if (survie) {
-        partir(true, d, `✓ +${Math.round(1000 / C.MONTEE)}`); signaler('reussite', { niveau: L });
-        if (++faits >= C.MONTEE) monter();
+        valides = C.valider(valides, true, but()); partir(true, d, `✓ +${Math.round(1000 / but())}`); signaler('reussite', { niveau: L });
+        if (valides >= but()) monter();
       } else {
         valides = C.valider(valides, true); partir(true, d, `✓ +${v}`); signaler('reussite', { niveau: L, points: 0, score: valides * v, serie });
         if (valides >= C.A_VALIDER) arret = true;   // objectif atteint : la dernière marchandise finit de partir, puis fin
       }
     } else {
       if (ancien && d === C.reponse(e.k, ancien)) j.ancien = true;   // a suivi l'ordre de tri précédent
-      serie = 0; valides = C.valider(valides, false);
-      partir(false, d, survie ? '✕' : `✕ −${v}`);
+      const avait = valides; serie = 0; valides = C.valider(valides, false);
+      partir(false, d, `✕ −${survie ? Math.round(1000 / but()) : v}`);
       signaler('erreur', survie ? {} : { score: valides * v, serie: 0 });
-      if (survie) perdreVie();
+      if (survie && avait) signaler('bonus', { points: -C.valeur(L) });   // la marchandise retirée est reprise au score
     }
   }
-  function manquer() {   // Contrebande : délai dépassé
-    journal[journal.length - 1].res = 'miss'; serie = 0;
-    partir(false, 1, '✕ Trop tard'); signaler('etat', { serie: 0 }); perdreVie();
+  function manquer() {   // Contrebande : la minute est écoulée sans le quota
+    paliers.push({ lvl: L, n: valides, quo: but(), s: C.MINUTE, ok: false }); perte = true; vies--; serie = 0;
+    if (vibrations) try { navigator.vibrate?.([160, 60, 160]) } catch (er) {}
+    scene = { vie: true, t: 0, duree: D.D_VIE, n: valides, but: but(), reste: vies };
+    signaler('etat', { serie: 0 }); signaler('vie');   // dernière vie : le cadre appelle terminer()
+    if (vies && valides) signaler('bonus', { points: -valides * C.valeur(L) });   // le niveau recommence à zéro ; à la dernière vie, le niveau entamé reste compté
+    if (vies) { valides = 0; reste = C.MINUTE }
+    visible = false; e = null; sortie = null; attente = 0.2;
   }
   function monter() {
-    const de = L, ordAvant = param(L).ord, vers = L >= C.NIVEAU_MAX ? C.NIVEAU_MAX + 1 : C.suivant(L, !perte);
-    faits = 0; perte = false;
+    paliers.push({ lvl: L, n: valides, quo: but(), s: +(C.MINUTE - reste).toFixed(1), ok: true });
+    const de = L, ordAvant = param(L).ord, vers = L >= C.NIVEAU_MAX ? C.NIVEAU_MAX + 1 : C.suivant(L, !perte); perte = false;
     signaler('niveau', { niveau: vers });   // au-delà de 20 : le cadre déclare la victoire et appelle terminer()
     if (vers > C.NIVEAU_MAX) { arret = true; return }
-    L = vers; tirer = C.tirage(L, Math.random, table, tri);
-    const ord = param(L).ord, neuf = ord > ordAvant ? ['', '', 'Scellé : quai opposé', 'Suspect : à la fouille', 'Diplomatique : ignore le scellé'][ord] : '';
-    attente = neuf ? 2 : 1;   // un ordre de plus au tableau : le temps de le lire
-    banniere = { texte: `Niveau ${L}`, sous: neuf || (L - de > 1 ? 'Sans erreur : un niveau sauté' : ''), t: 0, duree: attente + 0.2 };
+    L = vers; tirer = C.tirage(L, Math.random, table, tri); valides = 0; reste = C.MINUTE;
+    const ord = param(L).ord;
+    scene = { t: -0.4, duree: D.D_PASSAGE, vers: L, but: but(), ord: ord > ordAvant ? ord : 0, saute: L - de > 1 ? L - 1 : 0 };   // après le départ de la marchandise
+    attente = 0.1;
   }
 
   // ---------- Saisie : un geste de 30 px n'importe où ; flèches du clavier ----------
@@ -116,11 +122,13 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
   function etape(dt) {
     t += dt;
     if (sortie && (sortie.t += dt) >= TEXTE) sortie = null;
-    if (banniere && (banniere.t += dt) >= banniere.duree) banniere = null;
+    if (scene && (scene.t += dt) >= scene.duree) scene = null;
+    if (scene) return;
     if (arret) { if (!sortie || sortie.t >= D.DUREE_SORTIE) finir(); return }   // la dernière marchandise finit de partir
     if (temps.avancer(dt, !pret && !annonce)) return finir();
+    if (survie && !pret && !annonce && (reste -= dt) <= 0) { reste = 0; return manquer() }
     if (annonce) { if ((annonce -= dt) <= 0) { annonce = 0; montrer() } }
-    else if (visible) { age += dt; if (survie && age >= param(L).del) manquer() }
+    else if (visible) age += dt;
     else if ((attente -= dt) <= 0) suivante();
   }
   function dessiner(ms) {
@@ -132,20 +140,16 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
     D.fond(c, l, h, t, { ouvert: ord > 2, allume: s && s.ok && s.t < D.DUREE_SORTIE ? s.sens : null });
     if (!enPause) {   // la marchandise est cachée : pas de réflexion pendant la pause
       if (s && s.t < D.DUREE_SORTIE) D.sortie(c, G.cx, G.cy, s.k, s.ok ? 'tamponne' : 'refuse', s.t / D.DUREE_SORTIE, s.sens, s.sens ? l * 0.62 : G.cy - G.porte - 40, o);
-      if (visible) { D.caisse(c, G.cx, G.cy + (1 - D.lisse(age / 0.16)) * (h - G.cy) * 0.6, e.k, o); if (survie) D.delai(c, G, 1 - age / param(L).del) }
+      if (visible) { D.caisse(c, G.cx, G.cy + (1 - D.lisse(age / 0.16)) * (h - G.cy) * 0.6, e.k, o) }
     }
     const change = annonce ? { avant: ancien, p: 1 - annonce / C.ANNONCE } : null;
     D.tableau(c, 12, 8, l - 24, { tri, ordres: ord, rayures: o.rayures, change });
-    if (!survie) D.compteur(c, l, h, valides, C.A_VALIDER);
+    if (survie) D.rythme(c, l, h, { n: valides, but: but(), reste, minute: C.MINUTE }); else D.compteur(c, l, h, valides, C.A_VALIDER);
     if (enPause) return;
     if (change) D.changement(c, l, h, { ...change, tri, rayures: o.rayures });
     if (s) { const p = s.t / TEXTE; D.marque(c, G.cx, G.cy - 108 - p * 12, s.ok, s.texte, 26, 1 - D.lisse((p - 0.6) / 0.4)) }
-    if (pret) D.annonce(c, G.cx, G.cy, 'Prêt ?', '#e8f1fb', 1, 34, K.police);
-    if (banniere) {
-      const b = banniere, a = D.lisse((b.t - 0.25) / 0.2) * (1 - D.lisse((b.t - b.duree + 0.3) / 0.3));   // après le départ de la marchandise
-      D.annonce(c, G.cx, G.cy - 12, b.texte, COULEUR.nuit, a, 34, K.police);
-      if (b.sous) D.annonce(c, G.cx, G.cy + 26, b.sous, '#e8f1fb', a, 18, K.police);
-    }
+    if (pret) { D.annonce(c, G.cx, G.cy - 12, 'Prêt ?', '#e8f1fb', 1, 34, K.police); D.annonce(c, G.cx, G.cy + 28, survie ? `Quota : ${but()} en 1 min` : `${but()} à valider en 2 min`, COULEUR.nuit, 1, 19, K.police) }
+    if (scene && scene.t >= 0) (scene.vie ? D.viePerdue : D.passageNiveau)(c, l, h, { ...scene, p: scene.t / scene.duree });
   }
   function finir() {
     if (finie) return;
@@ -153,7 +157,7 @@ function partie({ canvas, mode, niveau, signaler, daltonisme, vibrations }) {
     const moyen = { nom: 'Temps moyen', valeur: justes ? `${(sommeRt / justes).toFixed(2).replace('.', ',')} s` : '—' }, s = Math.ceil(temps.ecoule);
     const stats = survie ? [{ nom: 'Bien triées', valeur: String(justes) }, moyen]
       : [{ nom: 'Validées', valeur: `${valides} / ${C.A_VALIDER}` }, ...(valides >= C.A_VALIDER ? [{ nom: 'Terminé en', valeur: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }] : []), moyen];
-    signaler('fin', { stats, journal: { v: VERSION, wh: [canvas.clientWidth, canvas.clientHeight], essai: table !== C.NIVEAUX, marchandises: journal.slice(-400) }, ...(survie ? {} : { score: valides * v }) });
+    signaler('fin', { stats, journal: { v: VERSION, wh: [canvas.clientWidth, canvas.clientHeight], essai: table !== C.NIVEAUX, ...(survie ? { paliers } : {}), marchandises: journal.slice(-400) }, ...(survie ? {} : { score: valides * v }) });
   }
 
   if (survie) signaler('niveau', { niveau: 1 });
@@ -176,7 +180,7 @@ export default {
   id: 'douane',
   nom: 'Douane',
   categorie: 'ctl',
-  version: '0.2.0',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
+  version: '0.2.1',   // lu par scripts/vitrine.py : garder la valeur écrite en clair
   accroche: 'Tous les ordres comptent, en même temps.',
   couleur: COULEUR,
   vie: `<path d="${D.VIE}"/>`,
@@ -184,11 +188,11 @@ export default {
   tutoriel: [
     { titre: 'Trie la marchandise', texte: 'Glisse chaque marchandise vers le quai indiqué par les ordres du jour.', dessin: carte(0) },
     { titre: 'Les ordres s’ajoutent', texte: 'Scellé : quai opposé. Suspect : toujours à la fouille, en haut. Diplomatique : ignore le scellé.', dessin: carte(1) },
-    { titre: 'L’ordre de tri change', texte: 'Une affiche annonce le nouveau tri : oublie l’ancien. Une erreur retire une marchandise validée, ou une vie en Survie.', dessin: carte(2) }
+    { titre: 'L’ordre de tri change', texte: 'Une affiche annonce le nouveau tri : oublie l’ancien. Une erreur retire une marchandise validée.', dessin: carte(2) }
   ],
   modes: {
     niveaux: { objectif: `Maîtrises-tu ce niveau ? ${C.A_VALIDER} marchandises à valider en 2 min.` },
-    survie: { nom: 'Contrebande', objectif: `Jusqu’où tiendras-tu ? Un niveau toutes les ${C.MONTEE} réussites. 3 vies.`, montee: C.MONTEE }
+    survie: { nom: 'Contrebande', objectif: 'Jusqu’où tiendras-tu ? Valide le quota en 1 min, sinon tu perds une vie. 3 vies.', montee: L => C.quota(L, niveauxEssai('douane') || C.NIVEAUX) }
   },
   niveaux: C.NIVEAUX.slice(0, 10).map((p, i) => ({ niveau: i + 1, seuil: C.A_VALIDER, ...p })),
   decor: canvas => animer(canvas, D.decor),

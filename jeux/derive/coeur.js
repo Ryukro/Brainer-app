@@ -4,17 +4,24 @@ import { hasard, entier, melanger, pioche } from '../../app/commun/hasard.js';
 export const DIRS = ['haut', 'droite', 'bas', 'gauche'];   // 0 à 3, sens horaire
 export const VEC = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
-// pie : % de pièges (pointe et dérive différentes) ; chg : % de changements de type ; del : temps pour répondre en Survie (s)
+// pie : % de pièges (pointe et dérive différentes) ; chg : % de changements de type ; obj : bonnes réponses à atteindre en 1 minute, en Rapides (Survie)
 const PIE = [20, 30, 40, 45, 50, 60, 65, 70, 75, 80], CHG = [10, 15, 20, 25, 30, 35, 40, 45, 50, 50];
-const DEL = [3, 2.6, 2.3, 2, 1.8, 1.6, 1.4, 1.25, 1.1, 1];
-export const SEUILS = [150, 146, 143, 140, 136, 133, 129, 125, 122, 120];
-export const NIVEAUX = Array.from({ length: 20 }, (_, i) => ({ pie: PIE[Math.min(i, 9)], chg: CHG[Math.min(i, 9)], del: i < 10 ? 4 : DEL[i - 10] }));
+const OBJ = [30, 33, 37, 40, 43, 47, 50, 53, 57, 60, 63, 66, 68, 71, 74, 76, 79, 82, 84, 87];
+export const SEUILS = [60, 67, 73, 80, 87, 93, 100, 107, 113, 120];   // Niveaux : bonnes réponses à atteindre (une erreur en annule une)
+export const NIVEAUX = Array.from({ length: 20 }, (_, i) => ({ pie: PIE[Math.min(i, 9)], chg: CHG[Math.min(i, 9)], obj: OBJ[i] }));
 export const valeur = L => 1000 * L / SEUILS[Math.min(L, 10) - 1];   // points d'une réussite en Niveaux (affichés arrondis, cumulés exacts)
+export const objectif = L => 1000 * L;   // Niveaux : la partie s'arrête dès ce score
+export const atteint = (score, L) => score >= objectif(L) - 1e-6;
 export const TROP_TOT = 0.2;       // geste plus rapide qu'une vraie réponse : ignoré (s)
 export const ENCHAINEMENT = 0.15;  // avant le groupe suivant (s)
+export const AIDE_MAX = 5;         // sélecteur Orientation / Déplacement affiché jusqu'à ce niveau compris
+export const VIBRE = { erreur: [90, 50, 90], vie: [160, 60, 160] };   // ms : vibre, silence, vibre
+export const RAPPEL = 0.55;        // après une erreur, tant que le sélecteur est affiché : il pulse, puis groupe suivant (s)
 
-// Rapides (Survie) : réussites par niveau, et niveau suivant. Montée rapide (REGLES.md §3) : un niveau sans vie perdue fait sauter le suivant, jusqu'au niveau 8.
-export const MONTEE = 25, NIVEAU_MAX = 20;
+// Rapides (Survie) : l'objectif du niveau en 1 minute, sinon une vie perdue et le même niveau recommence.
+// Montée rapide (REGLES.md §3) : un niveau réussi sans vie perdue fait sauter le suivant, jusqu'au niveau 8.
+export const MINUTE = 60, NIVEAU_MAX = 20;
+export const objRapides = (L, table = NIVEAUX) => { const i = Math.min(20, Math.max(1, L)) - 1; return Math.max(1, Math.round(table[i]?.obj ?? NIVEAUX[i].obj)) };
 export const suivant = (L, sansPerte) => sansPerte && L + 2 <= 8 ? L + 2 : L + 1;
 
 // La règle du jeu : 'verte' (laurier) → sens de la pointe ; 'orange' (érable) → sens de la dérive.
